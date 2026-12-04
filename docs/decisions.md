@@ -18,7 +18,7 @@ D-8 Gapless sequence. Tokens carry a per-session seq and the store requires last
 
 D-9 Ledger and G6 are not built. G5 lists them in every DECISION rule list as "ledger:stub" and "pin:not_built". The clause content_rule "no_registered" is therefore NOT enforced in M2. Any M2 result that implies content protection is false. T-EXE-M-10 is NOT RUN.
 
-D-10 Spec finding: the contract clause (2.2) has no overwrite flag or mode, but T-EXE-W-04 expects an overwrite to be refused unless the clause allows it. The current build lets any FWRITE mode through if the target is listed. T-EXE-W-04 is NOT RUN. Owner decision needed: add a mode list to the clause (changes the signed schema) or drop the test.
+D-10 Spec finding: the contract clause (2.2) has no overwrite flag or mode, but T-EXE-W-04 expects an overwrite to be refused unless the clause allows it. The current build lets any FWRITE mode through if the target is listed. T-EXE-W-04 is NOT RUN. RESOLVED by owner decision, see D-15.
 
 D-11 All zones run in one Python process in M2. The agent-zone separation, per-zone keys on separate unix users, and signed envelopes between components (11.2) are not built. Every M2 PASS is a logic result, not an isolation result.
 
@@ -27,3 +27,7 @@ D-12 G8 is a stub recorder (src/ovg/g8): durable append with an acknowledgement,
 D-13 Registered content check in FREAD uses plain SHA-256 of whole content, not the keyed K_reg digest. Stub until G4 exists.
 
 D-14 HTTP executor test sink is a local TLS server on 127.0.0.1 with a generated self-signed DEV cert. The system trust store is used by default; the test injects the cert as a CA.
+
+D-15 Owner decision on D-10 (2026-12-04, WhatsApp 9:33 PM, "your call", relayed by Main): no schema change. Overwrite stays always refused. FWRITE now returns NOT_EXECUTED(OVERWRITE_REFUSED) for mode overwrite before any filesystem act. T-EXE-W-04 keeps its ID and is recorded PASS against that rule, not against the appendix "unless the clause allows" wording. A test-only switch (overwrite_path_enabled, default False) lets four older tests keep exercising the replace path (symlink swap, hard link, crash). It is not reachable from a contract, proposal or token.
+
+D-16 E6 label function (src/ovg/evidence/label.py) is written from the rule table in spec 5.4, not copied from the Appendix B model. The spec table gives RN only for run events. The fallback for a run that fails RN (DETECTED if a witness is nonzero, else UNVERIFIED "run-level conditions not met") is taken from the Appendix B model and vectors V33 and V34. 38 vectors extracted from the appendix into tests/data/label_vectors.json (source digest recorded in the file).

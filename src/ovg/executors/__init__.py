@@ -11,7 +11,7 @@ from typing import Callable, Dict, Optional
 
 from ..g5.token import effect_digest
 
-CODES = ("DIGEST", "CANNOT_EXACT", "PROTECTED", "EXCLUDED", "SYMLINK", "RACE", "SIZE", "RESOLVE", "NONPUBLIC",
+CODES = ("DIGEST", "OVERWRITE_REFUSED", "CANNOT_EXACT", "PROTECTED", "EXCLUDED", "SYMLINK", "RACE", "SIZE", "RESOLVE", "NONPUBLIC",
          "TLS", "REDIRECT", "TIMEOUT", "ADAPTER", "IO")
 
 

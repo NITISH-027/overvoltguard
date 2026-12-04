@@ -116,8 +116,12 @@ class FWriteExecutor(Executor):
     TEMP = ".ovg-tmp-"
 
     def __init__(self, roots: Dict[str, str], excluded_names: Iterable[str] = (), excluded_idents: Set[Ident] = frozenset(),
-                 registry: Optional[Registry] = None):
+                 registry: Optional[Registry] = None, overwrite_path_enabled: bool = False):
         super().__init__()
+        # D-10 (owner decision 2026-12-04): overwrite is always refused. The contract clause has no overwrite mode.
+        # overwrite_path_enabled exists only so tests can keep exercising the replace path (symlink swap, hard link,
+        # crash). It is not reachable from a contract, a proposal or a token. Production use keeps it False.
+        self.overwrite_path_enabled = overwrite_path_enabled
         self.roots, self.excluded_names = roots, set(excluded_names)
         self.excluded_idents, self.registry = set(excluded_idents), registry or Registry()
 
@@ -126,6 +130,8 @@ class FWriteExecutor(Executor):
         root, segs, mode, content = v[1][1], [s[1] for s in v[2][1]], v[3][1], v[4][1]
         if root not in self.roots or mode not in ("create_new", "overwrite", "append"):
             return not_executed("CANNOT_EXACT")
+        if mode == "overwrite" and not self.overwrite_path_enabled:
+            return not_executed("OVERWRITE_REFUSED", why="overwrite is never allowed (D-10)")
         try:
             parent, name, fds = walk(self.roots[root], segs, want_parent=True)
         except OSError as e:

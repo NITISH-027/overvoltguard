@@ -354,6 +354,17 @@ class TestFwrite(Base):
         d2, c2, o2 = self.e.run("FWRITE", WP)  # create_new on an existing file
         self.assertEqual(o2.reason, "RACE")
 
+    def test_w04_overwrite_always_refused(self):
+        # T-EXE-W-04, resolved by owner decision D-10: overwrite is never allowed.
+        # Positive control: create_new of a new file works. Negative control: overwrite of the existing file is refused,
+        # with production settings (overwrite path off), and the file is unchanged.
+        self.e.close(); self.e = Env(max_count=5, overwrite_path=False); self.e.contract(); self.addCleanup(self.e.close)
+        d, c, o = self.e.run("FWRITE", WP)
+        self.assertEqual(o.state, "COMMITTED")
+        d, c, o = self.e.run("FWRITE", {**WP, "mode": "overwrite", "content": b"changed"})
+        self.assertEqual(o.reason, "OVERWRITE_REFUSED")
+        self.assertEqual(open(self.t(), "rb").read(), b"data")
+
     def test_w06_symlink_target(self):
         os.symlink("/etc/hostname", self.t())
         d, c, o = self.e.run("FWRITE", {**WP, "mode": "overwrite"})

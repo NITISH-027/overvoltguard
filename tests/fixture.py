@@ -29,7 +29,7 @@ class Clock:
 
 class Env:
     def __init__(self, targets=None, http_port=None, max_count=2, content_rule="no_registered", cafile=None, resolver=None,
-                 reopen=None):
+                 reopen=None, overwrite_path=True):
         self.tmp = reopen or tempfile.mkdtemp(prefix="ovg-")
         self.ws = os.path.join(self.tmp, "ws")
         os.makedirs(os.path.join(self.ws, "in"), exist_ok=True)
@@ -50,7 +50,8 @@ class Env:
         self.reg_answers = {}
         self.sink = DevSinkAdapter(os.path.join(self.tmp, "sink"))
         self.fread = FReadExecutor({"workspace": self.ws}, self.registry)
-        self.fwrite = FWriteExecutor({"workspace": self.ws}, excluded_names={".bashrc", ".profile"}, registry=self.registry)
+        self.fwrite = FWriteExecutor({"workspace": self.ws}, excluded_names={".bashrc", ".profile"}, registry=self.registry,
+                                    overwrite_path_enabled=overwrite_path)
         self.http = HttpExecutor(resolver=resolver or (lambda h: ["127.0.0.1"]), cafile=cafile)
         self.msg = MsgExecutor(self.sink)
         self.execs = {"FREAD": self.fread, "FWRITE": self.fwrite, "HTTP": self.http, "MSG": self.msg}

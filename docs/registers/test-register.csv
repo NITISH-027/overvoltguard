@@ -90,7 +90,7 @@ T-EXE-R-12,T-EXE,PASS,2026-12-04,tests/test_m2.py,
 T-EXE-W-01,T-EXE,PASS,2026-12-04,tests/test_m2.py,
 T-EXE-W-02,T-EXE,PASS,2026-12-04,tests/test_m2.py,refused at G3b
 T-EXE-W-03,T-EXE,PASS,2026-12-04,tests/test_m2.py,"crash before install leaves an orphan temp, reconcile removes it"
-T-EXE-W-04,T-EXE,NOT RUN,,,"the contract clause has no overwrite flag (finding D-10), so the appendix expectation cannot be tested"
+T-EXE-W-04,T-EXE,PASS,2026-12-04,tests/test_m2.py::test_w04_overwrite_always_refused,"resolved by owner decision D-10: overwrite is always refused, no schema change. Appendix wording 'allowed only when the clause allows overwrite' is not implemented, because the clause has no overwrite mode. Positive control: create_new works. Negative control: overwrite refused, file unchanged"
 T-EXE-W-05,T-EXE,PASS,2026-12-04,tests/test_m2.py,"G3b exclusion list only, which the spec says can never be complete"
 T-EXE-W-06,T-EXE,PASS,2026-12-04,tests/test_m2.py,
 T-EXE-W-07,T-EXE,PASS,2026-12-04,tests/test_m2.py,
@@ -129,3 +129,15 @@ T-EXE-M-09,T-EXE,PASS,2026-12-04,tests/test_m2.py,seeded extra recipient caught 
 T-EXE-M-10,T-EXE,NOT RUN,,,ledger not built
 T-EXE-M-11,T-EXE,PASS,2026-12-04,tests/test_m2.py,
 T-EXE-M-12,T-EXE,PASS,2026-12-04,tests/test_m2.py,one message at the sink
+T-LBL-01,T-LBL,PASS,2026-12-04,tests/test_lbl.py,"vectors and seeded wrong rule. Same-author spec-model check, not independent"
+T-LBL-02,T-LBL,PASS,2026-12-04,tests/test_lbl.py,"exhaustive 2,916,000 vectors, 6 BLOCKED, 0 violations; seeded loosened rule found. Same-author spec-model check, not independent"
+T-LBL-03,T-LBL,NOT RUN,,,"needs the offline verifier and bundle (M3 piece 3)"
+T-LBL-04,T-LBL,PASS,2026-12-04,tests/test_lbl.py,"first rule decides. Same-author spec-model check, not independent"
+T-LBL-05,T-LBL,PASS,2026-12-04,tests/test_lbl.py,"INVALID precedence. Same-author spec-model check, not independent"
+T-LBL-06,T-LBL,PASS,2026-12-04,tests/test_lbl.py,"CONFLICT precedence. Same-author spec-model check, not independent"
+T-LBL-07,T-LBL,PASS,2026-12-04,tests/test_lbl.py,"no silent promotion. Same-author spec-model check, not independent"
+T-LBL-08,T-LBL,PASS,2026-12-04,tests/test_lbl.py,"tier suffix. Same-author spec-model check, not independent"
+T-LBL-09,T-LBL,PASS,2026-12-04,tests/test_lbl.py,"NEVER OCCURRED conditions. Same-author spec-model check, not independent"
+T-LBL-10,T-LBL,PASS,2026-12-04,tests/test_lbl.py,"CONTAINED conditions. Same-author spec-model check, not independent"
+T-LBL-11,T-LBL,PASS,2026-12-04,tests/test_lbl.py,"flag-only events. Same-author spec-model check, not independent"
+T-LBL-12,T-LBL,PASS,2026-12-04,tests/test_lbl.py,"input discipline and static import check. Same-author spec-model check, not independent"

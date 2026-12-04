@@ -37,3 +37,4 @@ A component is never described as secure because its dashboard works or its test
 | Linux x86_64 (reference) | UNIT TESTED | suite 188 OK on native Linux at M3 piece 3.  M3 not run on WSL2 |
 | WSL2 Ubuntu 22.04 on Windows 11 | EXECUTED, USER-SUPPLIED, NOT REPRODUCED | see wsl2-results.md. FS-11 FAIL (interop on). Process isolation, network observation, host-crash durability and evidence independence open |
 | Native Windows | OUTSIDE THE GUARANTEE | no claim |
+| Dashboard server | part 17.3 | BUILT, UNIT TESTED (D-31) | X-DSH-01 to 06 | localhost only, no login, no TLS, judge keys from files beside the bundle (not independent), no browser review, no action buttons (admin path not built) |

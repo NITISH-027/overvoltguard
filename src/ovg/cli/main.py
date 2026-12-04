@@ -128,6 +128,14 @@ def cmd_guard_init(a):
     return 0
 
 
+def cmd_dashboard(a):
+    from ..dash import make_server
+    srv = make_server(a.state, a.bundles, a.port)
+    print("dashboard on http://127.0.0.1:%d (localhost only, no login, DEV)" % srv.server_address[1], flush=True)
+    srv.serve_forever()
+    return 0
+
+
 def cmd_guard_serve(a):
     from ..service import GuardService
     g = GuardService(a.state)
@@ -175,6 +183,8 @@ def main(argv=None) -> int:
     i = sp.add_parser("inspect-incident"); i.add_argument("--bundle", required=True); i.set_defaults(f=cmd_inspect)
     gi = sp.add_parser("guard-init"); gi.add_argument("--state", required=True); gi.add_argument("--dev-test-ledger", action="store_true")
     gi.set_defaults(f=cmd_guard_init)
+    ds = sp.add_parser("dashboard"); ds.add_argument("--state", required=True); ds.add_argument("--bundles", required=True); ds.add_argument("--port", type=int, default=8765)
+    ds.set_defaults(f=cmd_dashboard)
     gs = sp.add_parser("guard-serve"); gs.add_argument("--state", required=True); gs.set_defaults(f=cmd_guard_serve)
     def op(name, build):
         q = sp.add_parser(name); q.add_argument("--state", required=True); build(q)

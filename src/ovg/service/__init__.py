@@ -156,7 +156,7 @@ class GuardService:
         for c, t in targets:
             if c not in ("FREAD", "FWRITE", "HTTP", "MSG"):
                 return {"ok": False, "reason": "bad class " + c}
-        if self.is_frozen():
+        if self.is_frozen() and not a.get("preview"):
             self._policy("TIGHTEN", "submit-task", "REFUSED")
             return {"ok": False, "reason": "FROZEN"}
         now = _now()
@@ -168,6 +168,8 @@ class GuardService:
                                            confirm_record("s1", "f1", dg, now, "u", "svc-sess", "d"), b"\0" * 32)
         shell = mk([], b"\0" * 32)
         t = render_text(parse_contract(shell))
+        if a.get("preview"):
+            return {"ok": True, "plain_words": t, "preview": True}       # no signing, no chain record, no state change
         gr = []
         for i, (_, tg) in enumerate(targets):
             s = text.index(tg)

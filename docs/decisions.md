@@ -1,0 +1,15 @@
+# Decisions and spec findings (reversible, owner may overrule)
+
+D-1 Percent codec (G3b). The code decodes every valid %XX triplet and re-emits only the required ones in upper case, and refuses dangling or invalid triplets. This departs from a literal reading of N4 so that the canonical form is injective (one target, one form). Reversible. Evidence: T-CAN-02, T-CAN-11 (HTTP only).
+
+D-2 Key cert domain tag. CE-1-5 lists seven domain tags and none covers the per-task key certificate that 2.6 requires. Added "OVC1-KEYCERT". SPEC GAP, needs the owner's acknowledgement. Without it, the cert would have to share a tag with another object.
+
+D-3 Appendix numbering conflict (S-1 to S-8). Spec 2.7 and appendix T-CTR-02 to 09 number the signing conditions differently (spec S-4 is the rendering digest and S-8 the chain ack; appendix S-4 is registry or directory and S-8 is consistency). G2v enforces the union of all checks. Refusal codes follow neither numbering exactly. Both lists are tested. SPEC FINDING.
+
+D-4 Bare-string segments. FREAD and FWRITE accept a "/"-joined string for segments, and split it. The spec says segments is an array. Backslash, empty segments, absolute and drive forms are refused either way. Reversible: array-only is a one-line change.
+
+D-5 Input limits. A total input byte budget (P-G3B-M DEV-DEFAULT 64 MiB) and URL length 8192 (DEV-DEFAULT, not a spec parameter) are enforced. Found when T-CAN-12 failed on first run.
+
+D-6 xn-- labels. MSG and HTTP hosts accept A-labels only if the contract lists them (CL-3). G3b does not know the contract, so G2v and G5 must enforce it. Not enforced yet. KNOWN GAP.
+
+D-7 Protected reference matching in V-C step 10 uses a rid lookup supplied by the registry (G4, not built). Tested with the lookup absent only: protected-ref rule NOT RUN.

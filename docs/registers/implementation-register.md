@@ -5,9 +5,9 @@ A component is never described as secure because its dashboard works or its test
 
 | Component | Spec IDs | Status | Test IDs | Notes |
 |---|---|---|---|---|
-| CE-1 encoding | CE-1-1 to CE-1-6 | NOT STARTED | T-ENC-01 to 04 | |
-| G3b canonicaliser | part 1 | NOT STARTED | T-CAN-01 to 14 | |
-| G2v contract and signing | part 2 | NOT STARTED | T-CTR-01 to 16 | |
+| CE-1 encoding | CE-1-1 to CE-1-6 | UNIT TESTED | T-ENC-01 to 04 | |
+| G3b canonicaliser | part 1 | UNIT TESTED | T-CAN-01 to 14 | four grammars. T-CAN-01, 08, 13 NOT RUN. Class H and I open (single author) |
+| G2v contract and signing | part 2 | UNIT TESTED | T-CTR-01 to 16 | DEV keys only. Revocation register is in-memory (durable one is M2). V-C steps 1 to 11 implemented |
 | Token and effect identity | part 3 | NOT STARTED | T-TOK-01 to 18 | |
 | Consume store | 3.4, A10 | NOT STARTED | T-LIN-01 to 08 | |
 | G5 decision engine | 10.1, 10.5 | NOT STARTED | T-DEC-01 to 06, T-AUTH-01 to 10 | |

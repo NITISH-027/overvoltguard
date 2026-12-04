@@ -1,1 +1,35 @@
 test_id,group,status,run_at,evidence,notes
+T-ENC-01,T-ENC,PASS,2026-12-04,tests/test_enc.py,round trip
+T-ENC-02,T-ENC,PASS,2026-12-04,tests/test_enc.py,non-canonical refused
+T-ENC-03,T-ENC,PASS,2026-12-04,tests/test_enc.py,"cross-implementation identity (single implementation, vectors only)"
+T-ENC-04,T-ENC,PASS,2026-12-04,tests/test_enc.py,length boundaries
+T-CAN-01,T-CAN,NOT RUN,,,"needs a published corpus; none vendored, no network corpus fetched"
+T-CAN-02,T-CAN,PASS,2026-12-04,tests/test_can.py,"author-written corpus, small; percent and double-encoding cases"
+T-CAN-03,T-CAN,PASS,2026-12-04,tests/test_can.py,"limited: non-ASCII host, local part, path and bidi cases only; no confusable corpus"
+T-CAN-04,T-CAN,PASS,2026-12-04,tests/test_can.py,"CR/LF, duplicate header, override header, host header"
+T-CAN-05,T-CAN,PASS,2026-12-04,"tests/test_can.py, test_can_harness.py","ports, lengths, max_bytes; limited extremes"
+T-CAN-06,T-CAN,PASS,2026-12-04,tests/test_can.py,"dot segments, separators, reserved names, hidden and special names; symlinks and streams are executor-level, NOT RUN here"
+T-CAN-07,T-CAN,PASS,2026-12-04,tests/test_can_harness.py,"exhaustive HTTP path to DEV-K=4 over a 14-symbol alphabet (41371 inputs, 8425 accepted). K is DEV-DEFAULT, not P-INJ-K. Other classes not enumerated"
+T-CAN-08,T-CAN,NOT RUN,,,needs the second person's held-out set
+T-CAN-09,T-CAN,PASS,2026-12-04,tests/test_can_harness.py,RIs are urllib.parse and email.utils: limited independence. Class H stays open
+T-CAN-10,T-CAN,PASS,2026-12-04,tests/test_can.py,"parse-print-parse fixed point on four classes, plus fuzz"
+T-CAN-11,T-CAN,PASS,2026-12-04,tests/test_can_harness.py,"HTTP only, random plus exhaustive set; inserted-bug control is a test-side lowercase merge, weak"
+T-CAN-12,T-CAN,PASS,2026-12-04,tests/test_can_harness.py,found and fixed a real bug first: 10 MB URL was accepted. Budgets are DEV-DEFAULT
+T-CAN-13,T-CAN,NOT RUN,,,no dedicated test yet; REFUSE returns no bytes by construction but this is not asserted
+T-CAN-14,T-CAN,PASS,2026-12-04,tests/test_can_harness.py,"20000 iterations x 3 classes, plain random mutation, NOT coverage-guided; budget is DEV-DEFAULT, not P-INJ-FUZZ"
+T-CTR-01,T-CTR,PASS,2026-12-04,tests/test_ctr.py,valid
+T-CTR-02,T-CTR,PASS,2026-12-04,tests/test_ctr.py,S-1 channel
+T-CTR-03,T-CTR,PASS,2026-12-04,tests/test_ctr.py,S-2 canonical
+T-CTR-04,T-CTR,PASS,2026-12-04,tests/test_ctr.py,S-3 grounded
+T-CTR-05,T-CTR,PASS,2026-12-04,tests/test_ctr.py,S-4 registry
+T-CTR-06,T-CTR,PASS,2026-12-04,tests/test_ctr.py,S-5 expiry
+T-CTR-07,T-CTR,PASS,2026-12-04,tests/test_ctr.py,S-6 class
+T-CTR-08,T-CTR,PASS,2026-12-04,tests/test_ctr.py,"S-7 device sig; device-bound signature is a boolean input, no device exists"
+T-CTR-09,T-CTR,PASS,2026-12-04,tests/test_ctr.py,S-8 consistency
+T-CTR-10,T-CTR,PASS,2026-12-04,tests/test_ctr.py,non-canonical clause
+T-CTR-11,T-CTR,PASS,2026-12-04,tests/test_ctr.py,amend
+T-CTR-12,T-CTR,PASS,2026-12-04,tests/test_ctr.py,revoke
+T-CTR-13,T-CTR,PASS,2026-12-04,tests/test_ctr.py,span only
+T-CTR-14,T-CTR,PASS,2026-12-04,tests/test_ctr.py,typed store down
+T-CTR-15,T-CTR,PASS,2026-12-04,tests/test_ctr.py,"change records; chain here is a test stub, not G8"
+T-CTR-16,T-CTR,PASS,2026-12-04,tests/test_ctr.py,expiry+skew

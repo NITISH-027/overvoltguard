@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import re
 
 P = {
  "doc": '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M9.5 12.5h5M9.5 16.5h5"/>',
@@ -98,7 +99,7 @@ def landing() -> str:
     feat = ('<section class="sec" id="features"><div class="feat"><h2>Every move checked first</h2>'
             '<p class="lead">From a single task to a full evidence trail, the guard works the same way every time.<br>Here\'s how it keeps its promise.</p>'
             f'<div class="cards">{cd}</div><div class="strip"><span>{ic("layers")}Always logged</span><span>{ic("sliders")}Stated limits</span><span>{ic("verify")}Re-derivable</span></div></div></section>')
-    cta = ('<section class="cta" id="start"><img src="/static/cta-art.png" alt="An envelope: Your task is ready to be checked. Nothing runs without a contract.">'
+    cta = ('<section class="cta" id="start"><img src="/static/cta-art.webp" width="1585" height="807" loading="lazy" decoding="async" alt="An envelope: Your task is ready to be checked. Nothing runs without a contract.">'
            f'<div class="btns"><a class="wbtn lg" href="/dashboard">Open the dashboard {ic("ar")}</a><a class="obtn" href="/demo">Run the demo</a></div></section>')
     foot = ('<footer class="sitefoot"><div class="sf-in"><div class="sf-id"><a class="sf-mark" href="/">overvolt</a>'
             '<p>Team OverVolt<br><span class="o">Clash of Commits 2026, VIT Chennai</span></p></div>'
@@ -110,16 +111,20 @@ def landing() -> str:
 def _side(active: str) -> str:
     def a(k, u, ico, label):
         return f'<a href="{u}"{" class=on aria-current=page" if k == active else ""}>{ic(ico)}{label}</a>'
-    return ('<aside class="side" aria-label="Sections"><div class="brand">OVERVOLT<small>Guard</small></div><h6>WORKSPACE</h6>'
-            + a("demo", "/demo", "play", "Demo") + a("incidents", "/incidents", "warn", "Incidents") + "<hr><h6>TOOLS</h6>"
+    return ('<nav class="side" aria-label="Main"><a class="brand" href="/" aria-label="OverVolt Guard, home">OVERVOLT<small>Guard</small></a><p class="sh">WORKSPACE</p>'
+            + a("demo", "/demo", "play", "Demo") + a("incidents", "/incidents", "warn", "Incidents") + "<hr><p class=\"sh\">TOOLS</p>"
             + a("task", "/task", "doc", "Contracts") + a("directory", "/directory", "people", "Directory") + a("results", "/results", "docsearch", "Evidence")
-            + '<hr><h6>HISTORY</h6>' + a("runs", "/incidents", "clock", "Recent runs")
+            + '<hr><p class="sh">HISTORY</p>' + a("runs", "/incidents", "clock", "Recent runs")
             + '<div class="sess" id="sess"><span class="dot y"></span><span id="sesst">checking service</span></div><div class="grow"></div><hr>'
-            + a("manage", "/manage", "sliders", "Management") + "</aside>")
+            + a("manage", "/manage", "sliders", "Management") + "</nav>")
+
+
+_LEVEL = re.compile(r'<h([3-6])(?![^>]*aria-level)')
 
 
 def shell(title: str, active: str, body: str, page: str, top: str = "") -> str:
-    return (head(title) + '<div class="app">' + _side(active) + '<main class="main" id="main" tabindex="-1">'
+    body = _LEVEL.sub(r'<h\1 aria-level="2"', body)     # app pages: one h1 (hidden), sections are level 2 for screen readers
+    return (head(title) + '<div class="app">' + _side(active) + '<main class="main" id="main" tabindex="-1"><h1 class="sr">' + html.escape(title) + '</h1>'
             + (top or '<div class="bar"><span style="margin-right:auto"></span><span id="gstate" class="pill"></span></div>') + body + TAIL + "</main></div>" + scripts(page))
 
 
@@ -147,9 +152,9 @@ def demo() -> str:
 
 
 def dashboard() -> str:
-    rail = ('<div class="rail-n"><a class="bz" href="/">' + ic("bolt") + '</a><a href="/dashboard" class="on" title="Home">' + ic("home") + '</a><a href="/task" title="Task">' + ic("tasks") + '</a>'
+    rail = ('<nav class="rail-n" aria-label="Main"><a class="bz" href="/" aria-label="OverVolt Guard, home">' + ic("bolt") + '</a><a href="/dashboard" class="on" title="Home">' + ic("home") + '</a><a href="/task" title="Task">' + ic("tasks") + '</a>'
             '<a href="/incidents" title="Incidents">' + ic("warn") + '</a><a href="/results" title="Evidence">' + ic("doc") + '</a><a href="/manage" title="Management">' + ic("sliders") + '</a><div class="grow"></div>'
-            '<a href="/demo" title="Demo">' + ic("play") + "</a></div>")
+            '<a href="/demo" title="Demo">' + ic("play") + "</a></nav>")
     body = f'''<div class="bar"><span class="date" id="today"></span><form class="srch" action="/incidents" method="get">{ic("search")}<input name="q" placeholder="Search incidents, tasks, evidence" aria-label="Search incidents"></form><span id="gstate" class="pill"></span><span class="avatar" id="ownav">..</span></div>
 <div class="home"><section class="panel today"><div class="row"><h3>Guard today</h3><span><button class="btn" id="h-freeze">Freeze</button> <a class="btn or" href="/task">{ic("plus")} New task</a></span></div>
 <div class="tiles"><div class="tile"><div class="h">{ic("play")}Checked</div><div class="n" id="t-signed">0</div><div class="d">A task that was allowed</div></div><div class="tile"><div class="h"><span class="dot r"></span>Blocked</div><div class="n" id="t-ref">0</div><div class="d">A task refused before it ran</div></div><div class="tile"><div class="h">{ic("clock")}Needs your decision</div><div class="n" id="t-pend">0</div><div class="d">A pending change</div></div></div></section>
@@ -157,7 +162,7 @@ def dashboard() -> str:
 <section class="panel chart"><div class="row" style="display:flex;justify-content:space-between;align-items:center"><h3>Decisions over time</h3><div class="tabs" id="tabs"><button data-h="1">1h</button><button data-h="6">6h</button><button data-h="24" class="on">24h</button><button data-h="0">All</button></div></div><div id="chart"></div>
 <div class="legend"><span><i style="background:#ff6fb0"></i>Allowed (contract signed)</span><span><i style="background:#8a8a8f"></i>Blocked (refused)</span><span class="pill ok" style="margin-left:auto"><span class="dot"></span><span id="c-fail">0 failed</span></span></div></section>
 <section class="panel gauge"><div id="gauge"></div><div class="big" id="g-big">...</div><div class="s">Checks passed</div><div class="m" id="g-nr"></div><a class="btn" href="/results#meaning">What does this mean?</a></section></div>'''
-    return (head("Dashboard") + '<div class="app rail">' + rail + '<main class="main" id="main" tabindex="-1">' + body + TAIL + "</main></div>" + scripts("home"))
+    return (head("Dashboard") + '<div class="app rail">' + rail + '<main class="main" id="main" tabindex="-1"><h1 class="sr">Dashboard</h1>' + _LEVEL.sub(r'<h\1 aria-level="2"', body) + TAIL + "</main></div>" + scripts("home"))
 
 
 def results() -> str:
@@ -173,7 +178,7 @@ def results() -> str:
 <div class="empty" id="v-note" style="padding:6px 0"></div>
 <div class="foot2"><span class="avatar" style="width:34px;height:34px;font-size:13px">H</span>Tier H, same author. Not independent evidence.<span class="sp"></span><button class="btn" id="b-t">Tamper test</button><button class="btn w" id="b-v">Verify again</button></div></section>
 <section class="panel" id="meaning"><h3 style="font-size:22px">What these numbers mean</h3><p class="lead" style="color:#bbb;font-size:16px;line-height:1.55;margin:10px 0 0">A check counts as passed only if it actually ran. Not run means it did not run, and the reason is in the test register (docs/registers/test-register.csv). Most not-run checks need a value only you can choose, a second person, or another machine. The bars use the register groups listed in the code (web/__init__.py, AREAS). Every check ran on the author's machine and is tier H.</p></section></div>'''
-    return head("Evidence") + '<div class="app">' + _side("results") + '<main class="main" id="main" tabindex="-1">' + body + TAIL + "</main></div>" + scripts("results")
+    return head("Evidence") + '<div class="app">' + _side("results") + '<main class="main" id="main" tabindex="-1"><h1 class="sr">Evidence</h1>' + _LEVEL.sub(r'<h\1 aria-level="2"', body) + TAIL + "</main></div>" + scripts("results")
 
 
 def listing_incidents() -> str:

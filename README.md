@@ -51,6 +51,8 @@ Then open <http://127.0.0.1:8765/>. The dashboard binds to localhost only and ha
 | `src/ovg/` | The guard: contracts, ledger, directory, chain, evidence, classifier, service, web UI |
 | `tests/` | The test suite (`unittest`) |
 | `tools/` | Lint and profiling helpers, suite recorder |
+| `render_start.py` | Launcher for a hosted demo (Render): binds `$PORT`, no login |
+| `.github/workflows/ci.yml` | CI: lint and tests on push (not yet run on GitHub) |
 | `docs/registers/test-register.csv` | Every test with `PASS`, `FAIL` or `NOT RUN` |
 | `docs/registers/parameters.md` | Parameter values. Unset ones stay unset |
 | `docs/decisions.md` | Design decisions and their reasons |
@@ -59,7 +61,7 @@ Then open <http://127.0.0.1:8765/>. The dashboard binds to localhost only and ha
 
 ## ✅ Checked, and ❌ not checked
 
-- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 387 rows: 303 `PASS`, 0 `FAIL`, 84 `NOT RUN`.
+- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 388 rows: 304 `PASS`, 0 `FAIL`, 84 `NOT RUN`.
 - ❌ Scene 1 stays `NOT RUN` as a pass: no outside network tap exists.
 - ❌ No claim that an agent cannot bypass the guard, no claim of independent witnesses, no real-world detection rate for the scanner.
 - ❌ No numbers are invented. Values marked `DEV-DEFAULT` or `DEV-TEST` are placeholders, not guarantees.

@@ -9,6 +9,8 @@ Limits (D-31): no login, localhost only, no TLS. Judge keys come from files besi
 Nobody has looked at it in a browser other than the author, and the appendix has no dashboard test."""
 from __future__ import annotations
 
+import gzip
+import hashlib
 import html
 import json
 import os
@@ -26,9 +28,12 @@ from ..web import pages
 
 SECURITY_HEADERS = (
     ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"), ("Referrer-Policy", "no-referrer"),
+    ("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()"),
+    ("Cross-Origin-Opener-Policy", "same-origin"), ("Cross-Origin-Resource-Policy", "same-origin"),
     ("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
      "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"),
 )
+COMPRESSIBLE = {"text/html", "text/css", "application/javascript", "text/javascript", "application/json"}
 NAME_OK = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 
 
@@ -40,13 +45,14 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
 
     def page(title: str, body: str) -> bytes:
         return ("<!doctype html><meta charset=utf-8><title>" + html.escape(title) + "</title><link rel=stylesheet href=/static/app.css><body style='padding:24px 32px;max-width:900px'>"
-                "<p><a href='/'>home</a> | <a href='/task'>task</a> | <a href='/incidents'>incidents</a> | <a href='/manage'>management</a></p>"
-                "<p><i>Explanation only. This page enforces nothing and can change no decision.</i></p>" + body).encode()
+                "<nav aria-label='Main'><a href='/'>home</a> | <a href='/task'>task</a> | <a href='/incidents'>incidents</a> | <a href='/manage'>management</a></nav>"
+                "<main id=main><h1>" + html.escape(title) + "</h1><p><i>Explanation only. This page enforces nothing and can change no decision.</i></p>" + body + "</main>").encode()
 
     def bundles():
         return sorted(d for d in os.listdir(bundle_root) if NAME_OK.match(d) and os.path.isdir(os.path.join(bundle_root, d)))
 
     import mimetypes
+    mimetypes.add_type("image/webp", ".webp")
     big = threading.Lock()
     srv_port = []
 
@@ -73,15 +79,32 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
         def security_headers(self):
             for k, v in SECURITY_HEADERS:
                 self.send_header(k, v)
+            if extra_hosts:                      # hosted demo behind https: ask browsers to stay on https
+                self.send_header("Strict-Transport-Security", "max-age=15552000")
+
+        def gz(self, data: bytes, ctype: str):
+            """gzip text answers when the client asks for it. Returns (bytes, extra headers)."""
+            if len(data) > 512 and ctype.split(";")[0] in COMPRESSIBLE and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+                return gzip.compress(data, 6, mtime=0), [("Content-Encoding", "gzip"), ("Vary", "Accept-Encoding")]
+            return data, []
 
         def static(self, name: str):
             f = web.STATIC / name
             if "/" in name or not NAME_OK.match(name) or not f.is_file():
                 return self.send(404, b"not found", "text/plain")
             data = f.read_bytes()
-            self.send_response(200); self.send_header("Content-Type", mimetypes.guess_type(name)[0] or "application/octet-stream")
+            ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+            etag = '"' + hashlib.sha256(data).hexdigest()[:20] + '"'
+            if self.headers.get("If-None-Match") == etag:
+                self.send_response(304); self.send_header("ETag", etag); self.security_headers(); self.end_headers(); return
+            data, extra = self.gz(data, ctype)
+            self.send_response(200); self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data))); self.security_headers()
-            self.send_header("Cache-Control", "no-cache"); self.end_headers(); self.wfile.write(data)
+            for k, v in extra:
+                self.send_header(k, v)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "public, max-age=3600" if ctype == "image/webp" else "no-cache")   # css and js revalidate by ETag
+            self.end_headers(); self.wfile.write(data)
 
         def api_get(self, path: str):
             if path == "/api/state":
@@ -150,7 +173,10 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
                 if n in data:
                     code, data = 500, b"refused: response contained a registered value"
                     break
+            data, extra = self.gz(data, ctype)
             self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(data)))
+            for k, v in extra:
+                self.send_header(k, v)
             self.security_headers(); self.send_header("Cache-Control", "no-store"); self.end_headers()
             self.wfile.write(data)
 
@@ -176,7 +202,7 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
             if u.path == "/task":
                 return self.send(200, page("Task", "<h2>New task</h2><form method=post action=/task/preview>"
                                  "<p>One target per line as CLASS:target, for example MSG:user@example.com</p>"
-                                 "<textarea name=targets rows=4 cols=50></textarea><p><button>Preview in plain words</button></p></form>"))
+                                 "<textarea name=targets rows=4 cols=50 aria-label=\"Targets, one per line\"></textarea><p><button>Preview in plain words</button></p></form>"))
             if u.path == "/incidents":
                 return self.send(200, pages.listing_incidents().encode())
             if u.path in ("/incident", "/incident/panel"):

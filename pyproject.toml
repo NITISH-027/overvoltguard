@@ -1,0 +1,13 @@
+[project]
+name = "overvolt-guard"
+version = "0.10.0"
+description = "Pre-execution security guard for AI agents (reference harness, tier H evidence only)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["cryptography>=41,<51"]
+
+[project.scripts]
+ovg = "ovg.cli.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

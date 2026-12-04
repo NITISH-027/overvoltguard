@@ -15,7 +15,7 @@ a{color:inherit;text-decoration:none}svg.i{width:1em;height:1em;stroke:currentCo
 .wbtn.lg{height:42px;padding:0 27px;font-size:17px}
 .obtn{display:inline-flex;align-items:center;gap:10px;height:42px;padding:0 27px;border-radius:99px;background:transparent;color:#fff;font-size:16px;border:1px solid rgba(255,255,255,.5);cursor:pointer;font-family:inherit}
 /* hero */
-.hero{position:relative;min-height:max(100vh,760px);aspect-ratio:1355/848;overflow:hidden;background:#000 url(/static/hero-art.png) center bottom/cover no-repeat}
+.hero{position:relative;min-height:max(100vh,760px);aspect-ratio:1355/848;overflow:hidden;background:#000 url(/static/hero-art.webp) center bottom/cover no-repeat}
 .hero .in{position:absolute;left:0;right:0;top:calc(var(--hs,1)*100px);text-align:center}
 .hero h1{margin:0;font-size:clamp(30px,3.4vw,48px);line-height:1.1;font-weight:500;letter-spacing:-.4px;color:#d6d6d6}
 .hero h1 b{color:#fff;font-weight:700}.hero h1 u{text-decoration:none;color:#fff}
@@ -62,9 +62,9 @@ a{color:inherit;text-decoration:none}svg.i{width:1em;height:1em;stroke:currentCo
 .app{display:grid;grid-template-columns:207px 1fr;min-height:100vh;margin:12px;border:1px solid rgba(255,255,255,.35);border-radius:28px;overflow:hidden;background:#050505;min-height:calc(100vh - 24px)}
 .app.rail{grid-template-columns:90px 1fr}
 .side{border-right:1px solid var(--line2);padding:0 0 18px;display:flex;flex-direction:column;background:#040404}
-.side .brand{height:96px;display:flex;align-items:center;padding:0 22px;font-size:20px;font-weight:600;border-bottom:1px solid var(--line2);margin:0 0 20px;box-shadow:0 1px 0 rgba(255,255,255,.03)}
+.side .brand{height:96px;color:inherit;display:flex;align-items:center;padding:0 22px;font-size:20px;font-weight:600;border-bottom:1px solid var(--line2);margin:0 0 20px;box-shadow:0 1px 0 rgba(255,255,255,.03)}
 .side .brand small{font-weight:400;margin-left:5px;font-size:20px}
-.side h6{margin:18px 22px 8px;font-size:13px;letter-spacing:.5px;color:#c8c8c8;font-weight:500}
+.side .sh{margin:18px 22px 8px;font-size:13px;letter-spacing:.5px;color:#c8c8c8;font-weight:500}
 .side a{display:flex;gap:14px;align-items:center;margin:0 19px;padding:0 14px;height:38px;border-radius:10px;font-size:16px;color:#ddd}
 .side a svg{font-size:19px}.side a.on{background:rgba(255,255,255,.1);color:#fff}
 .side hr{border:0;border-top:1px solid var(--line2);margin:18px 19px}
@@ -248,3 +248,13 @@ img,svg{max-width:100%}
 .scan .big{font-size:20px;font-weight:700;color:#ff7a1a;margin:4px 0}.scan .big.ok{color:#2ecc71}
 .scan #s-go{background:#ff7a1a;color:#000;border:0;border-radius:99px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
 .scan #s-go:disabled{opacity:.6}.scan .box{margin-top:8px;opacity:.8}
+/* accessibility: touch targets of at least 24 px (WCAG 2.2 AA 2.5.8) */
+.sitefoot a,.sf-nav a,.tbl a,.main li a,.main td a{display:inline-flex;align-items:center;min-height:24px}
+.main a:not([class]){display:inline-block;min-height:24px;line-height:24px}
+a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.side .brand{min-height:24px}
+nav a,footer a,p a,li a{min-height:24px}
+nav:not(.side):not(.rail-n):not(.pillnav) a,footer a,p a,li a{display:inline-block;line-height:24px}
+body>nav,body>main{max-width:100%}textarea,select,input{max-width:100%}
+body>main button{min-height:24px;padding:4px 10px}
+a.l{min-height:24px;display:inline-flex;align-items:center}

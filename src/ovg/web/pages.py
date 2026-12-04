@@ -100,9 +100,10 @@ def landing() -> str:
             f'<div class="cards">{cd}</div><div class="strip"><span>{ic("layers")}Always logged</span><span>{ic("sliders")}Stated limits</span><span>{ic("verify")}Re-derivable</span></div></div></section>')
     cta = ('<section class="cta" id="start"><img src="/static/cta-art.png" alt="An envelope: Your task is ready to be checked. Nothing runs without a contract.">'
            f'<div class="btns"><a class="wbtn lg" href="/dashboard">Open the dashboard {ic("ar")}</a><a class="obtn" href="/demo">Run the demo</a></div></section>')
-    foot = ('<footer class="foot"><div class="lk"><a href="/">Home</a><a href="/dashboard">Dashboard</a><a href="/results">Evidence</a><a href="/demo">Demo</a></div>'
-            '<div class="rt">Team OverVolt<br><span class="o">Clash of Commits 2026, VIT Chennai</span><div class="st"><span class="o">Tier H,</span> same author. Not independent evidence.</div></div>'
-            '<div class="wm" aria-hidden="true">overvolt</div></footer>')
+    foot = ('<footer class="sitefoot"><div class="sf-in"><div class="sf-id"><a class="sf-mark" href="/">overvolt</a>'
+            '<p>Team OverVolt<br><span class="o">Clash of Commits 2026, VIT Chennai</span></p></div>'
+            '<nav class="sf-nav" aria-label="Footer"><a href="/">Home</a><a href="/dashboard">Dashboard</a><a href="/results">Evidence</a><a href="/demo">Demo</a></nav></div>'
+            '<p class="sf-tier"><span class="o">Tier H,</span> same author. Not independent evidence.</p></footer>')
     return head("OverVolt Guard") + '<main id="main" tabindex="-1">' + hero + how + feat + cta + "</main>" + foot + TAIL + scripts("landing")
 
 
@@ -123,7 +124,7 @@ def shell(title: str, active: str, body: str, page: str, top: str = "") -> str:
 
 
 def demo() -> str:
-    body = f'''<div class="canvas"><div class="grid" id="grid">
+    body = f'''<div class="canvas"><div class="grid" id="grid"><div class="stage">
 <svg class="wire" viewBox="0 0 873 620" aria-hidden="true"><path d="M218 298 C245 298 240 230 265 230"/><path d="M218 298 C245 298 240 369 267 369"/><path d="M461 230 C495 230 490 296 517 296"/><path d="M462 369 C495 369 490 310 517 310"/><path d="M585 303 L630 303"/><circle cx="218" cy="298" r="4"/><circle cx="265" cy="230" r="4"/><circle cx="267" cy="369" r="4"/><circle cx="461" cy="230" r="4"/><circle cx="462" cy="369" r="4"/><circle cx="517" cy="296" r="4"/><circle cx="517" cy="310" r="4"/><circle cx="630" cy="303" r="4"/></svg>
 <div class="nd" style="left:15px;top:226px;width:203px"><h5>{ic("doc")}Task</h5><div class="box" id="d-task">No run yet. Press Run attack or Run normal.</div><div class="tags"><span class="tag">Attack</span><span class="tag">Normal</span></div></div>
 <div class="nd" style="left:265px;top:176px;width:196px"><h5>{ic("docok")}Contract check</h5><div class="box"><span class="dot y" id="d-c-dot"></span><span id="d-contract">not run</span></div></div>
@@ -131,7 +132,7 @@ def demo() -> str:
 <div class="hubc" style="left:517px;top:269px">{ic("bolt")}</div>
 <div class="nd res" style="left:630px;top:206px;width:221px"><h5>{ic("verify")}Result</h5><div class="big" id="d-res">NO RUN YET</div><div class="box" id="d-res2" role="status" aria-live="polite">Nothing has run in this session.</div></div>
 <div class="toolbar"><button id="b-attack">{ic("play")}Run attack</button><button id="b-normal">{ic("playck")}Run normal</button><button id="b-tamper">{ic("pen")}Tamper</button><button id="b-freeze">{ic("snow")}Freeze</button><button id="b-verify">{ic("verify")}Verify</button></div>
-</div>
+</div></div>
 <aside class="live"><h4><span class="dot" id="l-dot"></span>Live run</h4><div class="ev">Evidence <span class="badge n" id="l-ev">NO RUN YET</span></div>
 <div class="kp"><div><small>Tests</small><b id="k-tests">...</b></div><div><small>Failed</small><b id="k-fail">...</b></div><div><small>Not run</small><b id="k-nr">...</b></div><div><small>Tier</small><b>H</b></div></div>
 <div class="flow"><h5>Flow</h5><ol id="flow"><li class="todo">Task</li><li class="todo">Contract</li><li class="todo">Address</li><li class="todo">Decision</li><li class="todo">Evidence</li></ol></div></aside></div>

@@ -100,6 +100,14 @@ class T(unittest.TestCase):
         css = open(os.path.join(ROOT, "src/ovg/web/static/app.css")).read()
         self.assertIn(":focus-visible", css); self.assertIn("prefers-reduced-motion", css)
 
+    def test_x_web_07_responsive_and_footer(self):
+        css = open(os.path.join(ROOT, "src/ovg/web/static/app.css")).read()
+        self.assertIn("@media (max-width:1100px)", css); self.assertIn("@media (max-width:700px)", css)
+        html = get(self.u + "/")[1].decode()
+        self.assertIn("Team OverVolt", html); self.assertIn("Clash of Commits 2026, VIT Chennai", html); self.assertIn("Tier H,", html)
+        self.assertNotIn("<a href=\"http", html); self.assertNotRegex(html, r"(twitter|linkedin|instagram|github)\.com")   # no invented social links
+        self.assertIn('class="stage"', get(self.u + "/demo")[1].decode())
+
     def test_x_web_05_zz_freeze_is_real(self):
         c, f = self.post("freeze"); self.assertTrue(f["ok"])
         self.assertTrue(json.loads(get(self.u + "/api/state")[1])["frozen"])

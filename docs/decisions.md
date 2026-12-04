@@ -116,3 +116,6 @@ Order used: code quality, problem statement alignment, security, efficiency, tes
 
 ## D-39 Deeper optimise pass: measured
 tools/profile_guard.py and tools/profile_ledger.py are the measurements (one machine, DEV keys and DEV-TEST ledger values, tier H). Hot path found: Ledger.match ran one SQLite query per sliding window per variant. It now computes each window digest once per payload and looks them up in batches of 500 (X-LED-11 shows identical output to the old method). Everything else measured under 1 ms per operation (submit-task sign 0.76 ms, preview 0.10 ms, activity 0.58 ms for 30 chain records) and was left alone. Removed two unreferenced helpers (n1_lower, target_of). No behaviour change.
+
+## D-40 Responsive layout and minimal footer
+Breakpoints at 1100 px and 700 px. The demo canvas keeps its fixed art on wide screens (centred) and becomes a stacked list of the same real nodes below 1100 px. Sidebars become a scrolling top strip. Footer redone as a minimal bar: wordmark, team line, four links, Tier H line; no social icons. Checked in headless Chrome only.

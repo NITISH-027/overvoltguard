@@ -362,3 +362,6 @@ T-MGT-09,T-MGT,PASS,2026-12-04,tests/test_admin.py,"freeze flips allow_effects t
 T-MGT-10,T-MGT,PASS,2026-12-04,tests/test_admin.py,"shortcut unfreeze refused for both credentials; sequence unfreezes. Unit level, tier H, same author. Second device, notice channel and delay clock are stubs; delay is a DEV-TEST value, P-DELAY not chosen (D-34)."
 T-MGT-11,T-MGT,PASS,2026-12-04,tests/test_admin.py,replay of a change id refused at propose and at apply.
 T-MGT-12,T-MGT,NOT RUN,,,custodian and second device recovery (FR-15) not built
+X-WIRE-01,X-WIRE,PASS,2026-12-04,tests/test_wire.py,"service plus G2v S4: a CANDIDATE principal address is refused, ACTIVE signs (control), demote refuses again. Same author, tier H. Non-appendix ID."
+X-WIRE-02,X-WIRE,PASS,2026-12-04,tests/test_wire.py,lookalike address flagged at registration and not signed without a flag in the rendering; unrelated unknown address still signs (control). LK-3 only. Non-appendix ID.
+X-WIRE-03,X-WIRE,PASS,2026-12-04,tests/test_wire.py,admin.freeze makes submit-task return FROZEN; the service holds only the proposal credential and cannot unfreeze; no admin credential is persisted. Non-appendix ID.

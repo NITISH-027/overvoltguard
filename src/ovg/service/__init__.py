@@ -28,6 +28,8 @@ from ..g8.chain import ChainRecorder, KeyWindow, MemoryAnchor, raw_pub
 from ..ledger import Ledger, LedgerParams, LedgerRefusal
 from ..harness.harness import DEV_PARAMS      # DEV-TEST values, printed in the manifest
 from ..store import ConsumeStore
+from ..admin import Admin
+from ..g4 import Directory, DirRefusal, lookalike_flags, parse as dir_parse
 
 SEC = 1_000_000
 P_TICK_US = 10 * SEC          # DEV-TEST, not P-TICK
@@ -86,11 +88,18 @@ class GuardService:
                 self.registry.register_path(p)
             except OSError:
                 pass
+        # D-35: the directory and the admin object are owned by the service. The service holds the proposal credential only. The admin
+        # credential is generated per process and kept nowhere, so nothing reachable over the socket can apply a loosening.
+        self.dir = Directory(os.path.join(state, "dir.db"), hashlib.sha256(b"ovg-dir" + bytes.fromhex(k["k_reg"])).digest(), now=_now)
+        self._pcred = os.urandom(32)
+        self.admin = Admin(os.urandom(32), self._pcred, None, lambda m: False, _now, lambda c: None)
+        if self.data["frozen"]:
+            self.admin.freeze(self._pcred)
         self.cfg = Config(channels=("devsink",), hdr_allowlist=("accept", "content-type"), roots={"workspace": RootProfile("workspace")})
         self.keystore = KeyStore(new_dev_root())
         self.turns: Dict[str, str] = {}
         self.cstore = ConsumeStore(os.path.join(state, "store.db"))
-        self.g2v = G2v(self.keystore, self.cfg, self.cstore, lambda t: self.turns.get(t), lambda c, t: True, lambda c, t: False,
+        self.g2v = G2v(self.keystore, self.cfg, self.cstore, lambda t: self.turns.get(t), self._registry_ok, self._lookalike,
                        lambda r: True, 8 * 3600 * SEC, _now)
         self.key_id = self.g2v.open_task("svc-task", _now() - 3600 * SEC, _now() + 9 * 3600 * SEC)
 
@@ -98,7 +107,30 @@ class GuardService:
         json.dump(self.data, open(self.db_path, "w"))
 
     def is_frozen(self) -> bool:
-        return bool(self.data["frozen"])
+        return bool(self.data["frozen"]) or not self.admin.allow_effects()
+
+    def _registry_ok(self, c: str, t: str) -> bool:
+        """G2v S4 for principal clauses: only an ACTIVE directory entry resolves (D-1). Non-address targets do not resolve."""
+        try:
+            return bool(self.dir.resolve(t)["usable"])
+        except DirRefusal:
+            return False
+
+    def _lookalike(self, c: str, t: str) -> bool:
+        """G2v S5: flagged when the address is a directory entry carrying LK-3 flags, or looks like an ACTIVE domain and is not one."""
+        if c != "MSG":
+            return False
+        try:
+            local, dom = dir_parse(t)
+        except DirRefusal:
+            return False
+        return bool(lookalike_flags(dom, self.dir.active_domains()))
+
+    def _known_principal(self, t: str) -> bool:
+        try:
+            return self.dir.resolve(t).get("reason") != "UNKNOWN"
+        except DirRefusal:
+            return False
 
     def _policy(self, direction, kind, state, admin_ids=(), **kw) -> str:
         cid = os.urandom(8).hex()
@@ -146,10 +178,15 @@ class GuardService:
         if not addr or "@" not in addr or " " in addr:
             self._policy("TIGHTEN", "register-principal-candidate", "REFUSED")
             return {"ok": False, "reason": "raw canonical address required (an alias or display name is refused)"}
-        self.data["principals"][addr.lower()] = {"label": a.get("label", ""), "status": "CANDIDATE", "at": _now()}; self._save()
+        try:
+            d = self.dir.add_candidate(os.urandom(6).hex(), addr, a.get("label", ""))
+        except DirRefusal as e:
+            self._policy("TIGHTEN", "register-principal-candidate", "REFUSED")
+            return {"ok": False, "reason": "directory refused: " + str(e)}
+        self.data["principals"][addr.lower()] = {"label": a.get("label", ""), "status": "CANDIDATE", "at": _now(), "flags": d["flags"]}; self._save()
         cid = self._policy("TIGHTEN", "register-principal-candidate", "APPLIED")
         return {"ok": True, "change_id": cid, "status": "CANDIDATE",
-                "note": "a CANDIDATE never resolves and is never a contract recipient. Promotion is a loosening and needs the admin path, which does not exist yet"}
+                "flags": d["flags"], "note": "a CANDIDATE never resolves and is never a contract recipient. Promotion is a loosening and needs the admin path, which does not exist yet"}
 
     def op_submit_task(self, a: Dict) -> Dict:
         targets = [(t.split(":", 1)[0].upper(), t.split(":", 1)[1]) for t in a["targets"]]
@@ -162,7 +199,8 @@ class GuardService:
         now = _now()
         text = "targets: " + " ".join(t for _, t in targets)
         self.turns["t1"] = text
-        cls = [clause(c, [t], 2, 1 << 16, "no_registered", "non_principal") for c, t in targets]
+        cls = [clause(c, [t], 2, 1 << 16, "no_registered", "principal" if c == "MSG" and self._known_principal(t) else "non_principal")
+               for c, t in targets]
         cid = os.urandom(16)
         mk = lambda gr, dg: build_contract(cid, 1, None, "svc-task", "svc-sess", self.key_id, now, now + 3600 * SEC, cls, [], [], gr,
                                            confirm_record("s1", "f1", dg, now, "u", "svc-sess", "d"), b"\0" * 32)
@@ -199,6 +237,7 @@ class GuardService:
                 "note": "chain-only bundle: no resource, sink or network source exists in the service, so it supports no effect-absence label"}
 
     def op_freeze(self, a: Dict) -> Dict:
+        self.admin.freeze(self._pcred)
         self.data["frozen"] = True; self._save()
         cid = self._policy("TIGHTEN", "freeze", "APPLIED")
         return {"ok": True, "change_id": cid, "frozen": True}

@@ -1,0 +1,96 @@
+"""X-WEB-nn: the new pages and /api routes (D-37). Numbers on the pages come from the register, the chain and the verifier, so these
+tests recompute them independently from the files. Non-appendix IDs. No browser here: pixels were checked by hand with headless Chrome."""
+import csv, json, os, re, shutil, subprocess, sys, tempfile, time, unittest, urllib.request, urllib.error
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ENV = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "src"), "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def get(url, data=None, headers=None):
+    req = urllib.request.Request(url, data=data, headers=headers or {})
+    try:
+        r = urllib.request.urlopen(req, timeout=60); return r.status, r.read(), r.headers
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(), e.headers
+
+
+class T(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, os.path.join(ROOT, "src"))
+        cls.d = tempfile.mkdtemp(prefix="ovg-web-"); cls.st = os.path.join(cls.d, "st"); cls.br = os.path.join(cls.d, "br"); os.makedirs(cls.br)
+        run = lambda *a: subprocess.run([sys.executable, "-W", "ignore", "-m", "ovg.cli.main", *a], env=ENV, cwd=ROOT, capture_output=True, text=True)
+        assert run("guard-init", "--state", cls.st).returncode == 0
+        cls.svc = subprocess.Popen([sys.executable, "-W", "ignore", "-m", "ovg.cli.main", "guard-serve", "--state", cls.st], env=ENV, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        for _ in range(100):
+            if os.path.exists(os.path.join(cls.st, "guard.sock")): break
+            time.sleep(0.1)
+        from ovg.dash import make_server
+        import threading
+        cls.srv = make_server(cls.st, cls.br, 0); cls.port = cls.srv.server_address[1]
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.u = "http://127.0.0.1:%d" % cls.port
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown(); cls.svc.terminate(); cls.svc.wait(5)
+
+    def post(self, op, body=None, hdr=True):
+        h = {"Content-Type": "application/json"}
+        if hdr: h["X-OVG"] = "1"
+        c, b, _ = get(self.u + "/api/demo/" + op, json.dumps(body or {}).encode(), h)
+        return c, json.loads(b)
+
+    def test_x_web_01_pages_and_static(self):
+        for p in ("/", "/dashboard", "/demo", "/results", "/incidents", "/manage", "/directory"):
+            c, b, _ = get(self.u + p); self.assertEqual(c, 200, p); self.assertIn(b"enforces nothing", b)
+        c, b, h = get(self.u + "/static/app.css"); self.assertEqual((c, h["Content-Type"].split(";")[0]), (200, "text/css"))
+        for bad in ("/static/../service", "/static/nope.png", "/static/%2e%2e%2fapp.css"):
+            self.assertEqual(get(self.u + bad)[0], 404, bad)
+        for p in ("/", "/demo", "/results", "/dashboard"):            # offline: no outside host in any page
+            self.assertNotRegex(get(self.u + p)[1].decode(), r"https?://(?!127\.0\.0\.1|localhost)", p)
+        for f in os.listdir(os.path.join(ROOT, "src/ovg/web/static")):
+            if f.endswith((".css", ".js")):
+                self.assertNotRegex(open(os.path.join(ROOT, "src/ovg/web/static", f)).read(), r"https?://", f)
+
+    def test_x_web_02_stats_match_register(self):
+        rows = list(csv.DictReader(open(os.path.join(ROOT, "docs/registers/test-register.csv"))))
+        s = json.loads(get(self.u + "/api/stats")[1])
+        self.assertEqual((s["total"], s["pass"], s["fail"], s["not_run"]), (len(rows), sum(r["status"] == "PASS" for r in rows), sum(r["status"] == "FAIL" for r in rows), sum(r["status"] == "NOT RUN" for r in rows)))
+        self.assertEqual(sum(a["total"] for a in s["areas"]), len(rows)); self.assertEqual(s["unmapped_groups"], [])   # every row is in exactly one area
+        for a in s["areas"]:
+            self.assertEqual(a["pass"], sum(r["status"] == "PASS" and r["group"] in a["groups"] for r in rows), a["area"])
+        self.assertEqual(s["pass"] + s["fail"] + s["not_run"], s["total"])
+
+    def test_x_web_03_demo_attack_normal_tamper_verify(self):
+        c, a = self.post("attack"); self.assertEqual(c, 200); self.assertTrue(a["ok"])
+        self.assertEqual(a["attack_decision"]["decision"], "REFUSE"); self.assertIn("CONTRACT:NOCLAUSE", a["attack_decision"]["reasons"])
+        self.assertEqual(a["scene_status"], "NOT RUN"); self.assertIn("NOT RUN", a["label"])                     # honest label stays
+        self.assertEqual((a["verify"]["result"], a["verify"]["rederived"]), ("PASS", True))
+        c, t = self.post("tamper", {"bundle": a["bundle"]}); self.assertTrue(t["ok"])
+        self.assertEqual(t["verify"]["result"], "FAIL"); self.assertFalse(t["verify"]["rederived"])                 # tampered export fails
+        c, v = self.post("verify", {"bundle": a["bundle"]}); self.assertEqual(v["verify"]["result"], "PASS")          # control: untouched copy still passes
+        c, n = self.post("normal"); self.assertTrue(n["ok"]); self.assertRegex(n["contract_hash"], r"^[0-9a-f]{64}$")
+        ev = json.loads(get(self.u + "/api/activity")[1])["events"]; self.assertTrue(any(e["kind"] == "signed" for e in ev))
+        b = json.loads(get(self.u + "/api/bundles")[1])["bundles"]
+        self.assertEqual({x["name"]: x["verify"]["result"] for x in b if x["name"].startswith("demo-tampered")}.popitem()[1], "FAIL")
+        c, h, _ = get(self.u + "/incident?b=" + t["bundle"]); self.assertIn(b"RE-DERIVED", h)
+        self.assertNotIn(b">RESULT: PASS", h)
+
+    def test_x_web_04_post_guards(self):
+        self.assertEqual(self.post("freeze", hdr=False)[0], 403)                                  # no custom header: refused, nothing frozen
+        self.assertFalse(json.loads(get(self.u + "/api/state")[1])["frozen"])
+        c, _, _ = get(self.u + "/api/demo/verify", b"{}", {"X-OVG": "1", "Host": "evil.example"}); self.assertEqual(c, 403)   # host check
+        c, _, _ = get(self.u + "/", None, {"Host": "evil.example"}); self.assertEqual(c, 403)
+        self.assertEqual(self.post("tamper", {"bundle": "../x"})[1]["ok"], False)                 # traversal refused
+        self.assertEqual(self.post("nope")[0], 404)
+
+    def test_x_web_05_zz_freeze_is_real(self):
+        c, f = self.post("freeze"); self.assertTrue(f["ok"])
+        self.assertTrue(json.loads(get(self.u + "/api/state")[1])["frozen"])
+        c, n = self.post("normal"); self.assertFalse(n["ok"]); self.assertEqual(n["reason"], "FROZEN")
+        self.assertIn(b"FROZEN", get(self.u + "/manage")[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

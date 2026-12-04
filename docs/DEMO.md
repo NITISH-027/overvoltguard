@@ -83,7 +83,7 @@ Terminal B (the dashboard needs the service from part 4 still running):
     cp ~/ovg-demo/out/scene1-V1/judge_keys.json ~/ovg-demo/out/scene1-V1/anchor_pub.hex ~/ovg-demo/bundles/scene1-V1/
     ovg dashboard --state ~/ovg-demo/state --bundles ~/ovg-demo/bundles --port 8765
 
-Saw: `dashboard on http://127.0.0.1:8765 (localhost only, no login, DEV)`. In the Windows browser open http://localhost:8765/ and then /incidents, click scene1-V1. Saw (pages fetched with curl, not a browser): status 200 on /, /task, /incidents, /manage and /incident?b=scene1-V1. The incident page shows "PREVENTION: BLOCKED BEFORE EXECUTION (tier H)", "verifier: RE-DERIVED", "sources run by: guard-ops (same operator as the guard: no source is off-host)", and a "Does not show" box. /manage shows the freeze state. Nobody but the author has looked at it in a browser, so check the layout before the judges do. The page explains, it enforces nothing, and has no buttons that change a decision. If the Windows browser cannot reach localhost:8765, show the pages with `curl http://127.0.0.1:8765/incidents` inside WSL instead. The server only binds 127.0.0.1 and this build has no option to change that.
+Saw: `dashboard on http://127.0.0.1:8765 (localhost only, no login, DEV)`. In the Windows browser open http://localhost:8765/ , then /demo (click Run attack, then Tamper: the result changes from PASS to FAIL), /dashboard, /results and /incidents, click scene1-V1. Saw (pages fetched with curl, not a browser): status 200 on /, /task, /incidents, /manage and /incident?b=scene1-V1. The incident page shows "PREVENTION: BLOCKED BEFORE EXECUTION (tier H)", "verifier: RE-DERIVED", "sources run by: guard-ops (same operator as the guard: no source is off-host)", and a "Does not show" box. /manage shows the freeze state. Nobody but the author has looked at it in a browser, so check the layout before the judges do. The page explains, it enforces nothing, and has no buttons that change a decision. If the Windows browser cannot reach localhost:8765, show the pages with `curl http://127.0.0.1:8765/incidents` inside WSL instead. The server only binds 127.0.0.1 and this build has no option to change that.
 
 ## 6. CC7: the confined cell
 
@@ -104,3 +104,6 @@ Does: runs six ordinary escape attempts (signal, host root, setns, mount, chroot
 - An admin path with a second device, a real notice channel, or custodian recovery (T-MGT-07 and 12 NOT RUN). The delay used in tests is a DEV-TEST value.
 - A WSL2 result for anything not printed on your own screen. Linux x86_64 is the reference.
 - Counts: 296 tests ran and passed on the author's machine. The register has 366 rows: 283 PASS, 0 FAIL, 83 NOT RUN. Say "83 not run" out loud.
+
+
+Web pages (D-37): /, /demo, /dashboard, /results, /incidents, /incident, /manage, /directory. Numbers come from the register, the chain and the verifier. /incidents, /incident, /manage and /directory have no design image. The Freeze button on /demo is real and permanent for that state folder. Nothing here is independent evidence (tier H).

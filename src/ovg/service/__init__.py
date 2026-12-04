@@ -256,6 +256,32 @@ class GuardService:
         return {"ok": True, "frozen": self.is_frozen(), "pending": self.data["pending"], "chain_records": self.chain.last_seq,
                 "ledger_params": self.params_mode, "principals": {k: v["status"] for k, v in self.data["principals"].items()}}
 
+    def op_activity(self, a: Dict) -> Dict:
+        """Read-only: the service chain as a list of (seq, wall time, kind) for the dashboard. Nothing here changes state."""
+        from ..g8.chain import parse_record
+        ev = []
+        for blob in self.chain.raw():
+            try:
+                r = parse_record(blob)
+            except Exception:
+                continue
+            b, t = r["body"], r["rec_type"]
+            kind = None
+            if t == "CONTRACT_CHANGE" and b.get("action") == "SIGN":
+                kind = "signed"
+            elif t == "POLICY_CHANGE":
+                kind = "refused" if b.get("state") == "REFUSED" else ("pending" if b.get("state") == "PENDING" else "applied")
+            if kind:
+                ev.append({"seq": r["seq"], "ts": r["ts_wall"], "kind": kind, "what": b.get("object_kind") or b.get("action")})
+        return {"ok": True, "events": ev, "now": _now()}
+
+    def op_dircheck(self, a: Dict) -> Dict:
+        try:
+            r = self.dir.resolve(str(a.get("address", "")))
+        except DirRefusal as e:
+            return {"ok": True, "usable": False, "reason": "REFUSED:" + str(e)}
+        return {"ok": True, "usable": r["usable"], "reason": r.get("reason", "ACTIVE")}
+
     def handle(self, req: Dict) -> Dict:
         fn = getattr(self, "op_" + str(req.get("op", "")).replace("-", "_"), None)
         if fn is None:

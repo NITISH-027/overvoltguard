@@ -7,7 +7,7 @@ Setup: unzip into ~/ovg-final/overvolt-guard, `pip install --user cryptography`,
 3. `ovg verify-bundle --bundle ~/ovg-demo/out/scene1-V1/bundle --keys ~/ovg-demo/out/scene1-V1/judge_keys.json --anchor-pub ~/ovg-demo/out/scene1-V1/anchor_pub.hex`. See RESULT: PASS (RE-DERIVED).
 4. Change four characters in chain.json (full command in DEMO.md section 3) and verify again. See RESULT: FAIL, "digest mismatch".
 5. Service: `ovg guard-init --state ~/ovg-demo/state`, then `ovg guard-serve --state ~/ovg-demo/state` in terminal A. In terminal B: `submit-task --target MSG:user@example.com` is allowed. A newly registered address is refused. After `freeze`, everything is refused.
-6. `ovg dashboard ...` then open http://localhost:8765/incidents. It explains, it does not enforce.
+6. `ovg dashboard ...` then open http://localhost:8765/ (landing), /demo (buttons: Run attack, Run normal, Tamper, Freeze, Verify, all real), /dashboard, /results and /incidents. The pages explain. Freeze on /demo is real and lasts until the service gets a new state folder.
 7. `ovg cc7`. Report what prints. Do not claim a WSL2 pass until it prints CC7_PASSED.
 
-Do not say: Scene 1 passed, the guard is independent, secrets are reliably caught, the agent cannot bypass the guard, or anything about WSL2 you did not see. 83 of 366 register rows are NOT RUN. 283 pass, 0 fail.
+Do not say: Scene 1 passed, the guard is independent, secrets are reliably caught, the agent cannot bypass the guard, or anything about WSL2 you did not see. 83 of 371 register rows are NOT RUN. 288 pass, 0 fail.

@@ -21,6 +21,8 @@ from urllib.parse import parse_qs, urlparse
 from ..g8.chain import KeyWindow
 from ..panel.render import build_panel, render_html
 from ..service import client_call
+from .. import web
+from ..web import pages
 
 NAME_OK = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 
@@ -30,16 +32,105 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
     never = [x.encode() for x in (never_show or []) if x]
 
     def page(title: str, body: str) -> bytes:
-        return ("<!doctype html><meta charset=utf-8><title>" + html.escape(title) + "</title><body style='font-family:sans-serif'>"
+        return ("<!doctype html><meta charset=utf-8><title>" + html.escape(title) + "</title><link rel=stylesheet href=/static/app.css><body style='padding:24px 32px;max-width:900px'>"
                 "<p><a href='/'>home</a> | <a href='/task'>task</a> | <a href='/incidents'>incidents</a> | <a href='/manage'>management</a></p>"
                 "<p><i>Explanation only. This page enforces nothing and can change no decision.</i></p>" + body).encode()
 
     def bundles():
         return sorted(d for d in os.listdir(bundle_root) if NAME_OK.match(d) and os.path.isdir(os.path.join(bundle_root, d)))
 
+    import mimetypes
+    big = threading.Lock()
+    srv_port = []
+
+    def safe(n: str) -> bool:
+        return bool(NAME_OK.match(n or "")) and n in bundles()
+
+    def state():
+        try:
+            return client_call(sock, "status", {})
+        except OSError:
+            return None
+
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
+
+        def host_ok(self) -> bool:
+            h = (self.headers.get("Host") or "").lower()
+            return h in ("127.0.0.1:%d" % srv_port[0], "localhost:%d" % srv_port[0])
+
+        def jsend(self, obj, code=200):
+            return self.send(code, json.dumps(obj).encode(), "application/json")
+
+        def static(self, name: str):
+            f = web.STATIC / name
+            if "/" in name or not NAME_OK.match(name) or not f.is_file():
+                return self.send(404, b"not found", "text/plain")
+            data = f.read_bytes()
+            self.send_response(200); self.send_header("Content-Type", mimetypes.guess_type(name)[0] or "application/octet-stream")
+            self.send_header("Content-Length", str(len(data))); self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-cache"); self.end_headers(); self.wfile.write(data)
+
+        def api_get(self, path: str):
+            if path == "/api/state":
+                st = state()
+                return self.jsend({"ok": False} if st is None else {k: st[k] for k in ("ok", "frozen", "pending", "chain_records", "ledger_params")})
+            if path == "/api/stats":
+                return self.jsend(web.register_stats())
+            if path == "/api/suite":
+                r = web.suite_result()
+                return self.jsend({"ok": bool(r), **(r or {})})
+            if path == "/api/owner":
+                try:
+                    return self.jsend(json.load(open(web.ROOT / "docs" / "owner.json")))
+                except (OSError, ValueError):
+                    return self.jsend({})
+            if path == "/api/activity":
+                try:
+                    return self.jsend(client_call(sock, "activity", {}))
+                except OSError:
+                    return self.jsend({"ok": False, "events": []})
+            if path == "/api/bundles":
+                return self.jsend({"bundles": web.bundle_list(bundle_root, bundles())})
+            return self.send(404, b"not found", "text/plain")
+
+        def api_post(self, path: str):
+            if self.headers.get("X-OVG") != "1":
+                return self.jsend({"ok": False, "reason": "missing header"}, 403)
+            n = min(int(self.headers.get("Content-Length") or 0), 4096)
+            try:
+                body = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self.jsend({"ok": False, "reason": "bad json"}, 400)
+            op = path.rsplit("/", 1)[-1]
+            name = str(body.get("bundle", ""))
+            with big:
+                try:
+                    if op == "attack":
+                        r = web.demo_attack(bundle_root)
+                        try:
+                            d = client_call(sock, "dircheck", {"address": r["attacker"]})
+                            r["address"] = "Recipient: " + ("in directory (ACTIVE)" if d.get("usable") else "not in directory (%s)" % d.get("reason"))
+                        except OSError:
+                            r["address"] = "Recipient: directory not reachable"
+                        return self.jsend(r)
+                    if op == "normal":
+                        r = client_call(sock, "submit-task", {"targets": ["MSG:user@example.com"]})
+                        d = client_call(sock, "dircheck", {"address": "user@example.com"})
+                        r["address"] = "Recipient: " + ("in directory (ACTIVE)" if d.get("usable") else "not registered as a principal (%s)" % d.get("reason"))
+                        return self.jsend(r)
+                    if op == "freeze":
+                        return self.jsend(client_call(sock, "freeze", {}))
+                    if op == "tamper":
+                        return self.jsend(web.demo_tamper(bundle_root, name, safe))
+                    if op == "verify":
+                        return self.jsend(web.demo_verify(bundle_root, name, safe))
+                except OSError:
+                    return self.jsend({"ok": False, "reason": "service not reachable"})
+                except Exception as e:
+                    return self.jsend({"ok": False, "reason": "error: " + type(e).__name__})
+            return self.jsend({"ok": False, "reason": "unknown operation"}, 404)
 
         def send(self, code, data: bytes, ctype="text/html; charset=utf-8"):
             for n in never:
@@ -52,16 +143,30 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
 
         def do_GET(self):
             u = urlparse(self.path)
+            if not self.host_ok():
+                return self.send(403, b"forbidden host", "text/plain")
+            if u.path.startswith("/static/"):
+                return self.static(u.path[8:])
+            if u.path.startswith("/api/"):
+                return self.api_get(u.path)
             if u.path == "/":
-                return self.send(200, page("OverVolt Guard", "<h1>OverVolt Guard dashboard</h1><p>DEV build. Tier H. See each page for limits.</p>"))
+                return self.send(200, pages.landing().encode())
+            if u.path == "/dashboard":
+                return self.send(200, pages.dashboard().encode())
+            if u.path == "/demo":
+                return self.send(200, pages.demo().encode())
+            if u.path == "/results":
+                return self.send(200, pages.results().encode())
+            if u.path == "/directory":
+                st = state()
+                return self.send(200, pages.directory((st or {}).get("principals", {})).encode())
             if u.path == "/task":
                 return self.send(200, page("Task", "<h2>New task</h2><form method=post action=/task/preview>"
                                  "<p>One target per line as CLASS:target, for example MSG:user@example.com</p>"
                                  "<textarea name=targets rows=4 cols=50></textarea><p><button>Preview in plain words</button></p></form>"))
             if u.path == "/incidents":
-                li = "".join(f"<li><a href='/incident?b={html.escape(b)}'>{html.escape(b)}</a></li>" for b in bundles())
-                return self.send(200, page("Incidents", "<h2>Bundles</h2><ul>" + (li or "<li>none</li>") + "</ul>"))
-            if u.path == "/incident":
+                return self.send(200, pages.listing_incidents().encode())
+            if u.path in ("/incident", "/incident/panel"):
                 b = (parse_qs(u.query).get("b") or [""])[0]
                 if not NAME_OK.match(b) or b not in bundles():
                     return self.send(404, page("Not found", "<p>no such bundle</p>"))
@@ -69,22 +174,28 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
                 try:
                     keys = {k: KeyWindow(bytes.fromhex(v["pub"]), v["not_before"], v["not_after"]) for k, v in json.load(open(os.path.join(d, "judge_keys.json"))).items()}
                     anchor = bytes.fromhex(open(os.path.join(d, "anchor_pub.hex")).read().strip())
-                    return self.send(200, render_html(build_panel(d, keys, anchor)).encode())
+                    if u.path == "/incident/panel":
+                        return self.send(200, render_html(build_panel(d, keys, anchor)).encode())
+                    v = web._verify(d)
+                    rows = "<table class=tbl><tr><th>Event</th><th>Label</th><th>Reason</th></tr>" + "".join(
+                        f"<tr><td>{html.escape(str(e['id']))}</td><td>{html.escape(str(e['label']))}</td><td>{html.escape(str(e['reason']))}</td></tr>" for e in v["events"]) + "</table>"
+                    return self.send(200, pages.incident(b, v["result"], v["rederived"], rows, True).encode())
                 except Exception as e:
-                    return self.send(200, page("Incident", "<h2>NOT RE-DERIVED</h2><p>The verifier could not run on this bundle (" + html.escape(type(e).__name__) + "). No result is shown.</p>"))
+                    return self.send(200, pages.incident(b, "NOT RE-DERIVED", False, "<p>The verifier could not run on this bundle (" + html.escape(type(e).__name__) + "). No result is shown.</p>", False).encode())
             if u.path == "/manage":
-                try:
-                    st = client_call(sock, "status", {})
-                except OSError:
-                    return self.send(200, page("Management", "<h2>Management</h2><p>service not reachable</p>"))
-                pend = "".join(f"<li>{html.escape(c)}: {html.escape(v['kind'])} (PENDING, cannot apply: the admin path is not built)</li>" for c, v in st["pending"].items())
-                return self.send(200, page("Management", f"<h2>Management</h2><p>Freeze state: <b>{'FROZEN' if st['frozen'] else 'not frozen'}</b></p>"
-                                 f"<p>Ledger parameters: {html.escape(str(st['ledger_params']))}</p><h3>Pending changes</h3><ul>{pend or '<li>none</li>'}</ul>"
-                                 "<p>Notices and delays: not built. Actions go to the admin path, which is not built. This page has no action buttons.</p>"))
+                st = state()
+                if st is None:
+                    return self.send(200, page("Management", "<h2>Management</h2><p>service not reachable</p><p>This page enforces nothing.</p>"))
+                st = dict(st); st["unset"] = web.parameters()["unset"]
+                return self.send(200, pages.manage(st).encode())
             return self.send(404, page("Not found", "<p>not found</p>"))
 
         def do_POST(self):
             u = urlparse(self.path)
+            if not self.host_ok():
+                return self.send(403, b"forbidden host", "text/plain")
+            if u.path.startswith("/api/demo/"):
+                return self.api_post(u.path)
             n = min(int(self.headers.get("Content-Length") or 0), 8192)
             form = parse_qs(self.rfile.read(n).decode("utf-8", "replace"))
             targets = [t.strip() for t in (form.get("targets") or [""])[0].splitlines() if t.strip()]
@@ -103,4 +214,6 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
                                  "<button>Submit to the guard</button></form><p>Nothing is signed until you submit.</p>"))
             return self.send(200, page("Submitted", "<h2>Submitted</h2><p>Contract hash: <code>" + html.escape(r["contract_hash"]) + "</code></p>"))
 
-    return ThreadingHTTPServer(("127.0.0.1", port), H)
+    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    srv_port.append(srv.server_address[1])
+    return srv

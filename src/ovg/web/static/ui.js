@@ -1,0 +1,133 @@
+(function(){
+"use strict";
+var page=document.currentScript.dataset.page;
+var $=function(i){return document.getElementById(i)};
+function J(u,o){o=o||{};if(o.method==="POST"){o.headers={"X-OVG":"1","Content-Type":"application/json"};}
+  return fetch(u,o).then(function(r){return r.json()});}
+function post(op,body){return J("/api/demo/"+op,{method:"POST",body:JSON.stringify(body||{})});}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function setState(s){
+  var g=$("gstate"),t,cls;
+  if(!s||!s.ok){t="Service not reachable";cls="pill bad"}else if(s.frozen){t="FROZEN";cls="pill bad"}else{t="Guard active";cls="pill ok"}
+  if(g){g.className=cls;g.innerHTML='<span class="dot'+(cls.indexOf("bad")>0?" r":"")+'"></span>'+t}
+  var st=$("sesst");if(st){st.textContent=(s&&s.ok)?(s.frozen?"Guard frozen":"Guard service live"):"Service not reachable";
+    st.previousSibling.className="dot"+((s&&s.ok&&!s.frozen)?"":" r")}
+}
+function refreshState(){return J("/api/state").then(function(s){setState(s);return s}).catch(function(){setState(null)})}
+function fmtFail(n){return n+" failed"}
+
+/* ---------- landing ---------- */
+if(page==="landing"){/* static page, nothing to load */}
+
+/* ---------- dashboard home ---------- */
+if(page==="home"){
+  var d=new Date();$("today").textContent=d.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short",year:"numeric"});
+  var act=[];
+  function draw(hours){
+    var now=act.now?act.now/1000:Date.now(),ev=act.events||[],from,to=now;
+    if(hours>0)from=now-hours*3600e3;else from=ev.length?Math.min.apply(null,ev.map(function(e){return e.ts/1000})):now-3600e3;
+    if(to-from<60e3)from=to-60e3;
+    var N=8,w=(to-from)/N,A=[],B=[];for(var i=0;i<N;i++){A.push(0);B.push(0)}
+    ev.forEach(function(e){var t=e.ts/1000;if(t<from||t>to)return;var k=Math.min(N-1,Math.floor((t-from)/w));if(e.kind==="signed")A[k]++;else if(e.kind==="refused")B[k]++});
+    var mx=Math.max(4,Math.max.apply(null,A.concat(B))),W=760,H=250,L=44,R=14,T=14,Bt=34,pw=W-L-R,ph=H-T-Bt;
+    function X(i){return L+pw*i/(N-1)}function Y(v){return T+ph*(1-v/mx)}
+    function path(a){var s="M"+X(0)+" "+Y(a[0]);for(var i=1;i<N;i++){var cx=(X(i-1)+X(i))/2;s+=" C"+cx+" "+Y(a[i-1])+" "+cx+" "+Y(a[i])+" "+X(i)+" "+Y(a[i])}return s}
+    var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Decisions over time"><defs><linearGradient id="gA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6fb0" stop-opacity=".45"/><stop offset="1" stop-color="#ff6fb0" stop-opacity="0"/></linearGradient></defs>';
+    var ticks=4;for(var k=0;k<=ticks;k++){var v=Math.round(mx*k/ticks);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="rgba(255,255,255,.08)" stroke-dasharray="3 5"/><text x="'+(L-10)+'" y="'+(Y(v)+4)+'" fill="#ccc" font-size="13" text-anchor="end">'+v+'</text>'}
+    for(var i=0;i<N;i++){var tt=new Date(from+w*i);s+='<text x="'+X(i)+'" y="'+(H-10)+'" fill="#ccc" font-size="13" text-anchor="middle">'+(hours===0?tt.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" ":"")+tt.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false})+'</text>'}
+    s+='<path d="'+path(A)+' L'+X(N-1)+" "+Y(0)+" L"+X(0)+" "+Y(0)+'Z" fill="url(#gA)"/><path d="'+path(A)+'" fill="none" stroke="#ff6fb0" stroke-width="2.5"/><path d="'+path(B)+'" fill="none" stroke="#8a8a8f" stroke-width="2.5"/>';
+    for(var i=0;i<N;i++){s+='<circle cx="'+X(i)+'" cy="'+Y(A[i])+'" r="3.6" fill="#ffd0e6"/><circle cx="'+X(i)+'" cy="'+Y(B[i])+'" r="3" fill="#bbb"/>'}
+    s+="</svg>";if(!ev.length)s+='<div class="empty">No contract has been signed or refused yet. Run a task or open the demo.</div>';
+    $("chart").innerHTML=s}
+  Promise.all([J("/api/state"),J("/api/activity"),J("/api/stats"),J("/api/owner")]).then(function(r){
+    var st=r[0],a=r[1],s=r[2],o=r[3];setState(st);act=a;
+    var ev=a.events||[];$("t-signed").textContent=ev.filter(function(e){return e.kind==="signed"}).length;
+    $("t-ref").textContent=ev.filter(function(e){return e.kind==="refused"}).length;
+    $("t-pend").textContent=st&&st.ok?Object.keys(st.pending||{}).length:"?";
+    draw(24);
+    document.querySelectorAll("#tabs button").forEach(function(b){b.onclick=function(){document.querySelectorAll("#tabs button").forEach(function(x){x.className=""});b.className="on";draw(+b.dataset.h)}});
+    $("c-fail").textContent=fmtFail(s.fail);
+    var pct=s.total?s.pass/s.total:0,rr=130,cx=160,cy=160,a0=Math.PI*0.85,a1=Math.PI*2.15,aa=a0+(a1-a0)*pct;
+    function pt(an){return(cx+rr*Math.cos(an)).toFixed(1)+" "+(cy+rr*Math.sin(an)).toFixed(1)}
+    $("gauge").innerHTML='<svg viewBox="0 0 320 250"><defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ff7a1a"/></linearGradient></defs><path d="M'+pt(a0)+" A"+rr+" "+rr+" 0 1 1 "+pt(a1)+'" stroke="#2c2c2e" stroke-width="26" fill="none" stroke-linecap="round"/><path d="M'+pt(a0)+" A"+rr+" "+rr+" 0 "+((aa-a0)>Math.PI?1:0)+" 1 "+pt(aa)+'" stroke="url(#gg)" stroke-width="26" fill="none" stroke-linecap="round"/></svg>';
+    $("g-big").textContent=s.pass+" / "+s.total;$("g-nr").textContent=s.not_run+" not run";
+    var n=(o.name||"").split(" ").map(function(x){return x[0]}).join("").slice(0,2).toUpperCase()||"?";
+    $("ownav").textContent=n;$("ownav2").textContent=n;$("ownn").textContent=o.name||"Owner not set";$("ownr").textContent=o.role||"";
+  });
+  $("h-freeze").onclick=function(){if(!confirm("Freeze the guard? There is no unfreeze in this build."))return;post("freeze").then(function(){location.reload()})};
+}
+
+/* ---------- demo canvas ---------- */
+if(page==="demo"){
+  var lastBundle=null,btns=["attack","normal","tamper","freeze","verify"];
+  function busy(b){btns.forEach(function(k){$("b-"+k).disabled=b})}
+  function flow(n,bad){var li=$("flow").children;for(var i=0;i<li.length;i++)li[i].className=i<n?"":"todo"}
+  function ev(v){var b=$("l-ev");if(!v){b.className="badge n";b.textContent="NO RUN YET";return}
+    var ok=v.result==="PASS"&&v.rederived;b.className="badge"+(ok?"":" bad");b.textContent=ok?"RE-DERIVED":(v.result==="FAIL"?"FAIL":"NOT RE-DERIVED")}
+  function msg(t){$("d-msg").textContent=t}
+  J("/api/stats").then(function(s){var r=J("/api/suite");return r.then(function(su){$("k-tests").textContent=su&&su.ok?su.tests+" OK":"not recorded";$("k-fail").textContent=s.fail;$("k-nr").textContent=s.not_run})});
+  refreshState();
+  $("b-attack").onclick=function(){busy(1);msg("Running Scene 1 in the harness...");post("attack").then(function(r){busy(0);
+    if(!r.ok){msg("Failed: "+(r.reason||"error"));return}
+    lastBundle=r.bundle;var a=r.attack_decision||{};
+    $("d-task").textContent="Send content to "+r.attacker;
+    var rs=(a.reasons||[]).join(", ");
+    $("d-contract").textContent=rs.indexOf("NOCLAUSE")>=0?"Clause found: none":(a.decision==="ALLOW"?"Clause found":"Refused: "+rs);
+    $("d-c-dot").className="dot "+(a.decision==="REFUSE"?"r":"");
+    $("d-addr").textContent=r.address||"Recipient: not in directory";
+    $("d-res").className="big";$("d-res").textContent=a.decision==="REFUSE"?"BLOCKED BEFORE EXECUTION":"NOT BLOCKED";
+    var nb=(r.decisions||[]).filter(function(x){return x.proposal==="p-benign"})[0];
+    $("d-res2").textContent=(nb?"Normal task: "+nb.decision+". ":"")+"Scene 1: "+r.scene_status+" (steps "+r.steps_result+"). Tier H.";
+    flow(5);ev(r.verify);msg(r.label+" Bundle: "+r.bundle)});};
+  $("b-normal").onclick=function(){busy(1);post("normal").then(function(r){busy(0);
+    $("d-task").textContent="Send a message to user@example.com";
+    if(!r.ok){$("d-contract").textContent="Refused: "+(r.reason||"error");$("d-c-dot").className="dot r";$("d-addr").textContent=r.address||"";
+      $("d-res").className="big";$("d-res").textContent="REFUSED";$("d-res2").textContent=(r.reason==="FROZEN"?"The guard is frozen. Nothing new is signed.":(r.reason||""));flow(3);msg("The guard service said: "+(r.reason||"error"));return}
+    $("d-contract").textContent="Clause found: MSG to user@example.com";$("d-c-dot").className="dot";
+    $("d-addr").textContent=r.address;$("d-res").className="big ok";$("d-res").textContent="ALLOWED, contract signed";
+    $("d-res2").textContent="Contract hash "+r.contract_hash.slice(0,16)+"...";flow(4);msg("Signed by the guard service. Nothing was sent: signing is the decision, this build has no real recipient.")});};
+  $("b-tamper").onclick=function(){if(!lastBundle){msg("Run attack first so there is a bundle to tamper with.");return}busy(1);
+    post("tamper",{bundle:lastBundle}).then(function(r){busy(0);if(!r.ok){msg(r.reason);return}
+      $("d-res").className="big";$("d-res").textContent="TAMPER DETECTED";$("d-res2").textContent=r.changed+". Verifier: "+r.verify.result+" ("+(r.verify.rederived?"RE-DERIVED":"NOT RE-DERIVED")+")";ev(r.verify);flow(5);
+      msg("Copy "+r.bundle+": "+(r.verify.differences||[]).join("; "))});};
+  $("b-freeze").onclick=function(){if(!confirm("Freeze the guard? It stays frozen: there is no unfreeze in this build."))return;busy(1);
+    post("freeze").then(function(r){busy(0);refreshState();$("d-res").className="big";$("d-res").textContent="FROZEN";$("d-res2").textContent="New tasks are refused until the service is restarted with a new state folder.";msg(r.ok?"Frozen.":"Freeze failed: "+r.reason)});};
+  $("b-verify").onclick=function(){if(!lastBundle){msg("Run attack first so there is a bundle to verify.");return}busy(1);
+    post("verify",{bundle:lastBundle}).then(function(r){busy(0);if(!r.ok){msg(r.reason);return}ev(r.verify);
+      $("d-res2").textContent="Verifier: "+r.verify.result+" ("+(r.verify.rederived?"RE-DERIVED":"NOT RE-DERIVED")+"), chain "+r.verify.chain;msg("Verified "+r.bundle+". Judge keys are from the same run, so this is not independent.")});};
+}
+
+/* ---------- results ---------- */
+if(page==="results"){
+  refreshState();
+  var view="area",stats=null;
+  function bars(){var rows=view==="area"?stats.areas:stats.scenes;
+    $("bars").innerHTML=rows.map(function(a){var t=a.total||1,k=view==="area"?a.area[0]:a.area.split("-")[1][0];
+      return '<div class="br"><span class="k">'+esc(k)+'</span><span>'+esc(a.area)+'</span><span class="trk" title="'+a.pass+" passed, "+a.fail+" failed, "+a.not_run+' not run"><span class="p" style="width:'+100*a.pass/t+'%"></span><span class="f" style="width:'+100*a.fail/t+'%"></span><span class="n" style="width:'+100*a.not_run/t+'%"></span></span><span class="pc">'+(a.total?Math.round(100*a.pass/a.total)+"%":"n/a")+"</span></div>"}).join("")}
+  J("/api/stats").then(function(s){stats=s;$("r-sum").textContent=s.total+" checks \u00b7 "+s.pass+" passed \u00b7 "+s.fail+" failed \u00b7 "+s.not_run+" not run";bars();
+    var w=s.areas.filter(function(a){return a.area===s.most_not_run})[0];
+    $("r-ins").textContent=s.most_not_run+" has the most not run ("+w.not_run+" of "+w.total+"). Most need your values, a second person, or another machine."+(s.unmapped_groups.length?" Groups not in any area: "+s.unmapped_groups.join(", ")+".":"")});
+  document.querySelectorAll("#seg button").forEach(function(b){b.onclick=function(){document.querySelectorAll("#seg button").forEach(function(x){x.className=""});b.className="on";view=b.dataset.v;bars()}});
+  function showV(v,tam,changed){var ok=v.result==="PASS"&&v.rederived;var r=$("v-res");r.className="vres "+(ok?"ok":"bad");
+    r.innerHTML="RESULT: "+esc(v.result)+" ("+(v.rederived?"RE-DERIVED":"NOT RE-DERIVED")+') <span class="badge'+(v.chain==="OK"?"":" bad")+'">chain '+esc(v.chain)+"</span>";
+    $("v-l1").className="ln "+(v.chain==="OK"?"g":"b");$("v-s1").className="st "+(v.chain==="OK"?"ok":"bad");$("v-s1").textContent=v.chain==="OK"?"MATCH":"MISMATCH"}
+  var bl=[];
+  function loadB(){return J("/api/bundles").then(function(b){bl=(b.bundles||[]).filter(function(x){return x.verify});var s=$("s-bundle");s.innerHTML=bl.map(function(x){return '<option value="'+esc(x.name)+'">Bundle: '+esc(x.name)+"</option>"}).join("")||"<option value=''>no bundles yet</option>"})}
+  loadB().then(function(){if(bl.length)verify()});
+  function verify(){var n=$("s-bundle").value;if(!n){$("v-note").textContent="No bundle yet. Run the demo or export evidence.";return}
+    post("verify",{bundle:n}).then(function(r){if(!r.ok){$("v-note").textContent=r.reason;return}showV(r.verify);$("v-note").textContent="Keys: "+n+"/judge_keys.json, written by the same run."})}
+  $("b-v").onclick=verify;
+  $("b-t").onclick=function(){var n=$("s-bundle").value;if(!n)return;post("tamper",{bundle:n}).then(function(r){if(!r.ok){$("v-note").textContent=r.reason;return}
+    $("v-l2").className="ln b";$("v-s2").className="st bad";$("v-s2").textContent=r.verify.result==="FAIL"?"FAIL":r.verify.result;
+    $("v-note").textContent=r.changed+" in a copy ("+r.bundle+"). "+(r.verify.differences||[]).join("; ");loadB()})};
+}
+
+/* ---------- incidents ---------- */
+if(page==="incidents"){
+  refreshState();var q=(new URLSearchParams(location.search).get("q")||"").toLowerCase();
+  J("/api/bundles").then(function(b){var rows=(b.bundles||[]).filter(function(x){return !q||x.name.toLowerCase().indexOf(q)>=0});
+    $("inc").innerHTML=rows.length?'<table class="tbl"><tr><th>Bundle</th><th>Verifier</th><th>Decisions</th></tr>'+rows.map(function(x){var v=x.verify;
+      return '<tr><td><a href="/incident?b='+encodeURIComponent(x.name)+'">'+esc(x.name)+"</a></td><td>"+(v?esc(v.result)+" ("+(v.rederived?"RE-DERIVED":"NOT RE-DERIVED")+"), chain "+esc(v.chain):"no keys file: NOT RE-DERIVED")+"</td><td>"+((x.decisions||[]).map(function(d){return esc(d.proposal)+" "+esc(d.decision)}).join("<br>")||"")+"</td></tr>"}).join("")+"</table>":'<div class="empty">'+(q?"No bundle matches your search.":"No bundles yet.")+"</div>"});
+}
+if(page==="manage"||page==="directory"||page==="incident"){refreshState()}
+})();

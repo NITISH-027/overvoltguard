@@ -103,7 +103,7 @@ Does: runs six ordinary escape attempts (signal, host root, setns, mount, chroot
 - Lookalike detection beyond LK-3 (subdomain and embedded name). Confusable letters and edit distance are not built. P-LOOK-D unset.
 - An admin path with a second device, a real notice channel, or custodian recovery (T-MGT-07 and 12 NOT RUN). The delay used in tests is a DEV-TEST value.
 - A WSL2 result for anything not printed on your own screen. Linux x86_64 is the reference.
-- Counts: 296 tests ran and passed on the author's machine. The register has 366 rows: 283 PASS, 0 FAIL, 83 NOT RUN. Say "83 not run" out loud.
+- Counts: 301 tests ran and passed on the author's machine. The register has 371 rows: 288 PASS, 0 FAIL, 83 NOT RUN. Say "83 not run" out loud.
 
 
 Web pages (D-37): /, /demo, /dashboard, /results, /incidents, /incident, /manage, /directory. Numbers come from the register, the chain and the verifier. /incidents, /incident, /manage and /directory have no design image. The Freeze button on /demo is real and permanent for that state folder. Nothing here is independent evidence (tier H).

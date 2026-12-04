@@ -13,3 +13,17 @@ D-5 Input limits. A total input byte budget (P-G3B-M DEV-DEFAULT 64 MiB) and URL
 D-6 xn-- labels. MSG and HTTP hosts accept A-labels only if the contract lists them (CL-3). G3b does not know the contract, so G2v and G5 must enforce it. Not enforced yet. KNOWN GAP.
 
 D-7 Protected reference matching in V-C step 10 uses a rid lookup supplied by the registry (G4, not built). Tested with the lookup absent only: protected-ref rule NOT RUN.
+
+D-8 Gapless sequence. Tokens carry a per-session seq and the store requires last+1 (3.2, 3.3 step 5). An issued token that is never used (expired, abandoned) blocks later tokens in that session until a Gap record is written (store.record_gap). Operational consequence of the spec as written. Reported, not changed.
+
+D-9 Ledger and G6 are not built. G5 lists them in every DECISION rule list as "ledger:stub" and "pin:not_built". The clause content_rule "no_registered" is therefore NOT enforced in M2. Any M2 result that implies content protection is false. T-EXE-M-10 is NOT RUN.
+
+D-10 Spec finding: the contract clause (2.2) has no overwrite flag or mode, but T-EXE-W-04 expects an overwrite to be refused unless the clause allows it. The current build lets any FWRITE mode through if the target is listed. T-EXE-W-04 is NOT RUN. Owner decision needed: add a mode list to the clause (changes the signed schema) or drop the test.
+
+D-11 All zones run in one Python process in M2. The agent-zone separation, per-zone keys on separate unix users, and signed envelopes between components (11.2) are not built. Every M2 PASS is a logic result, not an isolation result.
+
+D-12 G8 is a stub recorder (src/ovg/g8): durable append with an acknowledgement, no hash chain, no signatures, no ticks. Milestone 3 replaces it.
+
+D-13 Registered content check in FREAD uses plain SHA-256 of whole content, not the keyed K_reg digest. Stub until G4 exists.
+
+D-14 HTTP executor test sink is a local TLS server on 127.0.0.1 with a generated self-signed DEV cert. The system trust store is used by default; the test injects the cert as a CA.

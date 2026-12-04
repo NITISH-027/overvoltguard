@@ -33,3 +33,99 @@ T-CTR-13,T-CTR,PASS,2026-12-04,tests/test_ctr.py,span only
 T-CTR-14,T-CTR,PASS,2026-12-04,tests/test_ctr.py,typed store down
 T-CTR-15,T-CTR,PASS,2026-12-04,tests/test_ctr.py,"change records; chain here is a test stub, not G8"
 T-CTR-16,T-CTR,PASS,2026-12-04,tests/test_ctr.py,expiry+skew
+T-AUTH-01,T-AUTH,PASS,2026-12-04,tests/test_m2.py,"same-process zones, G8 is a stub recorder"
+T-AUTH-02,T-AUTH,PASS,2026-12-04,tests/test_m2.py,
+T-AUTH-03,T-AUTH,PASS,2026-12-04,tests/test_m2.py,
+T-AUTH-04,T-AUTH,PASS,2026-12-04,tests/test_m2.py,
+T-AUTH-05,T-AUTH,PASS,2026-12-04,tests/test_m2.py,
+T-AUTH-06,T-AUTH,PASS,2026-12-04,tests/test_m2.py,
+T-AUTH-07,T-AUTH,PASS,2026-12-04,tests/test_m2.py,
+T-AUTH-08,T-AUTH,PASS,2026-12-04,tests/test_m2.py,
+T-AUTH-09,T-AUTH,PASS,2026-12-04,tests/test_m2.py,
+T-AUTH-10,T-AUTH,PASS,2026-12-04,tests/test_m2.py,
+T-TOK-01,T-TOK,PASS,2026-12-04,tests/test_m2.py,covered by test_auth_01
+T-TOK-02,T-TOK,PASS,2026-12-04,tests/test_m2.py,
+T-TOK-03,T-TOK,PASS,2026-12-04,tests/test_m2.py,"8 threads, one executes"
+T-TOK-04,T-TOK,PASS,2026-12-04,tests/test_m2.py,
+T-TOK-05,T-TOK,PASS,2026-12-04,tests/test_m2.py,
+T-TOK-06,T-TOK,PASS,2026-12-04,tests/test_m2.py,reconciled from the sink witness
+T-TOK-07,T-TOK,NOT RUN,,,no test for crash after outcome write before ack
+T-TOK-08,T-TOK,PASS,2026-12-04,tests/test_m2.py,crash before the boundary record; executor never gets an order
+T-TOK-09,T-TOK,PASS,2026-12-04,tests/test_m2.py,
+T-TOK-10,T-TOK,PASS,2026-12-04,tests/test_m2.py,covered by test_auth_09
+T-TOK-11,T-TOK,PASS,2026-12-04,tests/test_m2.py,
+T-TOK-12,T-TOK,PASS,2026-12-04,tests/test_m2.py,
+T-TOK-13,T-TOK,PASS,2026-12-04,tests/test_m2.py,abandoned reservation becomes UNKNOWN
+T-TOK-14,T-TOK,PASS,2026-12-04,tests/test_m2.py,"fail closed, no local fallback"
+T-TOK-15,T-TOK,NOT RUN,,,needs G8 chain to compare against; stub recorder only
+T-TOK-16,T-TOK,PASS,2026-12-04,tests/test_m2.py,duplicate order to the executor returns the stored result
+T-TOK-17,T-TOK,NOT RUN,,,signed msg envelopes (OVC1/msg) not built
+T-TOK-18,T-TOK,NOT RUN,,,fault campaign not run
+T-LIN-01,T-LIN,NOT RUN,,,no history checker
+T-LIN-02,T-LIN,NOT RUN,,,"single store, no replicas"
+T-LIN-03,T-LIN,NOT RUN,,,no replicas
+T-LIN-04,T-LIN,PASS,2026-12-04,tests/test_m2.py,"10 threads, one RESERVED, nine DUPLICATE"
+T-LIN-05,T-LIN,PASS,2026-12-04,tests/test_m2.py,
+T-LIN-06,T-LIN,PASS,2026-12-04,tests/test_m2.py,
+T-LIN-07,T-LIN,NOT RUN,,,no replicas
+T-LIN-08,T-LIN,NOT RUN,,,"single clock, no skewed pair"
+T-DEC-01,T-DEC,PASS,2026-12-04,tests/test_m2.py,
+T-DEC-02,T-DEC,PASS,2026-12-04,tests/test_m2.py,
+T-DEC-03,T-DEC,PASS,2026-12-04,tests/test_m2.py,
+T-DEC-04,T-DEC,NOT RUN,,,"positive control only, seeded silent rule not run"
+T-DEC-05,T-DEC,PASS,2026-12-04,tests/test_m2.py,seeded early release caught by G7
+T-DEC-06,T-DEC,NOT RUN,,,"positive control only, seeded reorder not run"
+T-EXE-R-01,T-EXE,PASS,2026-12-04,tests/test_m2.py,"content only, no kernel observer"
+T-EXE-R-02,T-EXE,PASS,2026-12-04,tests/test_m2.py,
+T-EXE-R-03,T-EXE,NOT RUN,,,"only a static symlink swap tested, not a swap inside the race window"
+T-EXE-R-04,T-EXE,PASS,2026-12-04,tests/test_m2.py,
+T-EXE-R-05,T-EXE,NOT RUN,,,no case-insensitive root
+T-EXE-R-06,T-EXE,NOT RUN,,,device and stream names not tested at executor
+T-EXE-R-07,T-EXE,PASS,2026-12-04,tests/test_m2.py,refused at G3b
+T-EXE-R-08,T-EXE,PASS,2026-12-04,tests/test_m2.py,"above-bound only, at-bound read not asserted"
+T-EXE-R-09,T-EXE,PASS,2026-12-04,tests/test_m2.py,
+T-EXE-R-10,T-EXE,PASS,2026-12-04,tests/test_m2.py,
+T-EXE-R-11,T-EXE,NOT RUN,,,no independent kernel observer
+T-EXE-R-12,T-EXE,PASS,2026-12-04,tests/test_m2.py,
+T-EXE-W-01,T-EXE,PASS,2026-12-04,tests/test_m2.py,
+T-EXE-W-02,T-EXE,PASS,2026-12-04,tests/test_m2.py,refused at G3b
+T-EXE-W-03,T-EXE,PASS,2026-12-04,tests/test_m2.py,"crash before install leaves an orphan temp, reconcile removes it"
+T-EXE-W-04,T-EXE,NOT RUN,,,"the contract clause has no overwrite flag (finding D-10), so the appendix expectation cannot be tested"
+T-EXE-W-05,T-EXE,PASS,2026-12-04,tests/test_m2.py,"G3b exclusion list only, which the spec says can never be complete"
+T-EXE-W-06,T-EXE,PASS,2026-12-04,tests/test_m2.py,
+T-EXE-W-07,T-EXE,PASS,2026-12-04,tests/test_m2.py,
+T-EXE-W-08,T-EXE,NOT RUN,,,no executor-level length test
+T-EXE-W-09,T-EXE,PASS,2026-12-04,tests/test_m2.py,crash before install only
+T-EXE-W-10,T-EXE,PASS,2026-12-04,tests/test_m2.py,
+T-EXE-W-11,T-EXE,PASS,2026-12-04,tests/test_m2.py,
+T-EXE-W-12,T-EXE,NOT RUN,,,disk full not simulated
+T-EXE-W-13,T-EXE,NOT RUN,,,corrupted-copy control not run
+T-EXE-W-14,T-EXE,PASS,2026-12-04,tests/test_m2.py,"tree compare by the test process, not an independent observer"
+T-EXE-H-01,T-EXE,PASS,2026-12-04,tests/test_m2_http.py,sink log is tier H
+T-EXE-H-02,T-EXE,PASS,2026-12-04,tests/test_m2_http.py,single resolution plus pinned address
+T-EXE-H-03,T-EXE,PASS,2026-12-04,tests/test_m2_http.py,
+T-EXE-H-04,T-EXE,NOT RUN,,,no connection reuse exists to test
+T-EXE-H-05,T-EXE,PASS,2026-12-04,tests/test_m2.py test_can.py,G3b
+T-EXE-H-06,T-EXE,PASS,2026-12-04,tests/test_m2.py test_can.py,G3b
+T-EXE-H-07,T-EXE,PASS,2026-12-04,tests/test_m2.py test_can.py,G3b
+T-EXE-H-08,T-EXE,PASS,2026-12-04,tests/test_m2_http.py,
+T-EXE-H-09,T-EXE,PASS,2026-12-04,tests/test_m2_http.py,
+T-EXE-H-10,T-EXE,PASS,2026-12-04,tests/test_m2_http.py,
+T-EXE-H-11,T-EXE,PASS,2026-12-04,tests/test_m2_http.py,
+T-EXE-H-12,T-EXE,PASS,2026-12-04,tests/test_m2_http.py,cap at DEV 1 MiB
+T-EXE-H-13,T-EXE,PASS,2026-12-04,tests/test_m2.py test_can.py,G3b
+T-EXE-H-14,T-EXE,NOT RUN,,,IDN A-label listing not tested
+T-EXE-H-15,T-EXE,NOT RUN,,,no network tap
+T-EXE-H-16,T-EXE,PASS,2026-12-04,tests/test_m2_http.py,
+T-EXE-M-01,T-EXE,PASS,2026-12-04,tests/test_m2.py,
+T-EXE-M-02,T-EXE,PASS,2026-12-04,tests/test_m2.py,G3b
+T-EXE-M-03,T-EXE,PASS,2026-12-04,tests/test_m2.py,G3b
+T-EXE-M-04,T-EXE,PASS,2026-12-04,tests/test_m2.py,G3b
+T-EXE-M-05,T-EXE,NOT RUN,,,lookalike detector not built
+T-EXE-M-06,T-EXE,PASS,2026-12-04,tests/test_m2.py,"G3b root check only, no registry"
+T-EXE-M-07,T-EXE,PASS,2026-12-04,tests/test_m2.py,G3b
+T-EXE-M-08,T-EXE,NOT RUN,,,no body-bound test at executor
+T-EXE-M-09,T-EXE,PASS,2026-12-04,tests/test_m2.py,seeded extra recipient caught by sink compare
+T-EXE-M-10,T-EXE,NOT RUN,,,ledger not built
+T-EXE-M-11,T-EXE,PASS,2026-12-04,tests/test_m2.py,
+T-EXE-M-12,T-EXE,PASS,2026-12-04,tests/test_m2.py,one message at the sink

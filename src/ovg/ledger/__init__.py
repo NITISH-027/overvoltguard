@@ -167,20 +167,39 @@ class Ledger:
             self.db.execute("UPDATE entry SET covered='[]', updated_seq=updated_seq+1 WHERE rid=?", (rid,))
 
     # -- matching (7.4)
+    def _fill_index(self, index: Dict[str, List[Tuple[str, int]]], kds) -> None:
+        """Look up the digests not seen yet in a few batched queries instead of one query per window (measured, tools/profile_ledger.py)."""
+        todo = [k for k in kds if k not in index]
+        for k in todo:
+            index[k] = []
+        for i in range(0, len(todo), 500):               # stays under SQLite's 999 bound-variable limit
+            chunk = todo[i:i + 500]
+            q = ("SELECT i.kd, i.rid, i.pos FROM idx i JOIN entry e ON e.rid=i.rid WHERE e.active=1 AND i.kd IN (%s)"
+                 % ",".join("?" * len(chunk)))
+            for kd, rid, pos in self.db.execute(q, chunk):
+                index[kd].append((rid, pos))
+
     def match(self, payload) -> Tuple[Dict[str, Set[int]], Dict[str, int], bool]:
         """Return (positions per rid, longest contiguous run per rid in characters, closure_capped)."""
         n = self.p.p_n
         variants, capped = closure(payload, self.p.p_depth)
         pos: Dict[str, Set[int]] = {}
         runmax: Dict[str, int] = {}
+        kd_of: Dict[str, str] = {}                        # window text -> keyed digest, shared by all variants of this payload
+        index: Dict[str, List[Tuple[str, int]]] = {}      # keyed digest -> [(rid, pos)] for active entries, filled by batched queries
         for t in variants:
             if len(t) < n:
                 continue
+            tl = t.lower()
+            wins = [tl[i:i + n] for i in range(len(tl) - n + 1)]
+            for w_ in wins:
+                if w_ not in kd_of:
+                    kd_of[w_] = self.kd(w_)
+            self._fill_index(index, {kd_of[w_] for w_ in wins})
             hits: List[Dict[str, Set[int]]] = []
-            for i in range(len(t) - n + 1):
+            for w_ in wins:
                 d: Dict[str, Set[int]] = {}
-                for rid, p in self.db.execute("SELECT i.rid, i.pos FROM idx i JOIN entry e ON e.rid=i.rid WHERE i.kd=? AND e.active=1",
-                                              (self.kd(t.lower()[i:i + n]),)):
+                for rid, p in index.get(kd_of[w_], ()):
                     d.setdefault(rid, set()).add(p)
                 hits.append(d)
             for w, d in enumerate(hits):

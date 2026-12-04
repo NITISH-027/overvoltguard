@@ -132,8 +132,3 @@ def canonicalise(proposal: dict, cfg: Config, budget: Budget) -> bytes:
     ]
     from ..ce1.codec import encode_record
     return encode_record(fields)
-
-
-def target_of(parsed: dict) -> str:
-    """Clause target for MSG: the canonical recipient address."""
-    return str(parsed["recipient"])

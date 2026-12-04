@@ -93,6 +93,38 @@ class TestLedger(Base):
         L = Ledger(os.path.join(tempfile.mkdtemp(), "x"), b"k" * 32, LedgerParams(**DEV))
         with self.assertRaises(LedgerRefusal): L.register("r", "short")
 
+class TestMatchBatched(Base):
+    def test_x_led_11_batched_lookup_equals_per_window_lookup(self):
+        """The scan looks windows up in batches. Compare it with the plain one-query-per-window version on clean, plain, encoded and
+        retired inputs. Positions, runs and the capped flag must be identical."""
+        L = self.mk()
+        def naive(payload):
+            n = L.p.p_n; variants, capped = closure(payload, L.p.p_depth); pos = {}; runmax = {}
+            for v in variants:
+                if len(v) < n: continue
+                hits = []
+                for i in range(len(v) - n + 1):
+                    d = {}
+                    for rid, p in L.db.execute("SELECT i.rid, i.pos FROM idx i JOIN entry e ON e.rid=i.rid WHERE i.kd=? AND e.active=1", (L.kd(v.lower()[i:i + n]),)):
+                        d.setdefault(rid, set()).add(p)
+                    hits.append(d)
+                for w, d in enumerate(hits):
+                    for rid, ps in d.items():
+                        for p in ps:
+                            if w > 0 and p - 1 in hits[w - 1].get(rid, ()): continue
+                            k = 0
+                            while w + k + 1 < len(hits) and p + k + 1 in hits[w + k + 1].get(rid, ()): k += 1
+                            pos.setdefault(rid, set()).update(range(p, p + k + n)); runmax[rid] = max(runmax.get(rid, 0), k + n)
+            return pos, runmax, capped
+        cases = ["", "abc", "hello world " * 40, "x " + SECRET + " y", "z " + base64.b64encode(SECRET.encode()).decode() + " z",
+                 SECRET[:10] + " noise " + SECRET[10:], SECRET.upper(), "word " * 200 + SECRET[:12]]
+        for c in cases:
+            self.assertEqual(L.match(c), naive(c), c[:30])
+        self.assertTrue(L.match("x " + SECRET)[0])                # positive control: a hit exists, so equality is not two empty results
+        L.retire("r1", admin=True)
+        self.assertEqual(L.match("x " + SECRET), naive("x " + SECRET)); self.assertEqual(L.match("x " + SECRET)[0], {})
+
+
 if __name__ == "__main__": unittest.main()
 
 

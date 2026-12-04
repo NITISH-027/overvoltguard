@@ -97,10 +97,6 @@ def check_no_extra_fields(proposal: dict, allowed: set):
         raise Refuse("FIELD", f"unknown fields {sorted(extra)}")
 
 
-def n1_lower(s: str) -> str:
-    return s.lower()  # N1: ASCII case-fold; callers restrict to ASCII first
-
-
 def ascii_only(s: str, code: str = "SYN", what: str = "field") -> str:
     for ch in s:
         if ord(ch) > 0x7F:

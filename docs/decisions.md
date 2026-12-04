@@ -113,3 +113,6 @@ src/ovg/web serves the landing, demo, dashboard, results, incident, management a
 
 ## D-38 Optimise pass against the judging parameters
 Order used: code quality, problem statement alignment, security, efficiency, testing, accessibility. Changes: unused imports removed (tools/lint_ast.py reports 0, was 43 incl. false positives), file handles closed, one security-header set on every response (CSP, frame deny, nosniff, no-referrer), skip link, landmarks, aria-current, focus ring, reduced motion. No numeric parameter added. register_stats measured at about 1 ms per call, so no cache was added.
+
+## D-39 Deeper optimise pass: measured
+tools/profile_guard.py and tools/profile_ledger.py are the measurements (one machine, DEV keys and DEV-TEST ledger values, tier H). Hot path found: Ledger.match ran one SQLite query per sliding window per variant. It now computes each window digest once per payload and looks them up in batches of 500 (X-LED-11 shows identical output to the old method). Everything else measured under 1 ms per operation (submit-task sign 0.76 ms, preview 0.10 ms, activity 0.58 ms for 30 chain records) and was left alone. Removed two unreferenced helpers (n1_lower, target_of). No behaviour change.

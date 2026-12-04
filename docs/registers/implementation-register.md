@@ -27,3 +27,11 @@ A component is never described as secure because its dashboard works or its test
 | Dashboard | part 17 | NOT STARTED | T-PNL | explanation only, never enforcement |
 | Management path | 10.4 | NOT STARTED | T-MGT-01 to 12 | |
 | Execution cell (CC7) | conditional | NOT STARTED | T-CC7-01 to 03 | stays conditional until gates pass |
+
+## Platform
+
+| Platform | Status | Notes |
+|---|---|---|
+| Linux x86_64 (reference) | UNIT TESTED | M0 to M2 suite 112 OK on native Linux |
+| WSL2 Ubuntu 22.04 on Windows 11 | EXECUTED, USER-SUPPLIED, NOT REPRODUCED | see wsl2-results.md. FS-11 FAIL (interop on). Process isolation, network observation, host-crash durability and evidence independence open |
+| Native Windows | OUTSIDE THE GUARANTEE | no claim |

@@ -262,7 +262,7 @@ class TestDec(Base):
     def test_dec_04_rules_listed(self):
         d = self.e.decide("MSG", MSGP)
         self.assertEqual(self.e.rec.get(d.seq)["rules"], d.rules)
-        self.assertIn("pin:not_built", d.rules); self.assertIn("ledger:stub", d.rules)
+        self.assertIn("pin:no_tool", d.rules); self.assertIn("ledger:stub", d.rules)
 
     def test_dec_06_order(self):
         d = self.e.decide("MSG", MSGP)

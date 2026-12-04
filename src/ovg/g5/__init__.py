@@ -53,7 +53,8 @@ class Decision:
 class G5:
     def __init__(self, key: Ed25519PrivateKey, key_id: str, recorder: Recorder, cfg, root_public: bytes, rev,
                  registry_match: Callable[[str, str], Dict], now: Callable[[], int],
-                 p_tok_ttl: Optional[int], p_skew: Optional[int], ledger=None, rid_of=None):
+                 p_tok_ttl: Optional[int], p_skew: Optional[int], ledger=None, rid_of=None, g6=None):
+        self.g6 = g6
         self.key, self.key_id, self.rec, self.cfg = key, key_id, recorder, cfg
         self.root_public, self.rev = root_public, rev
         self.registry_match, self.now = registry_match, now
@@ -77,7 +78,8 @@ class G5:
 
     def decide(self, proposal_id: str, effect_class: str, raw_proposal, session_id: str, task_id: str,
                contract_envelope: bytes, taint: str = "EXTERNAL", ip_allow: tuple = (),
-               first_seq_for_session: Optional[int] = None) -> Decision:
+               first_seq_for_session: Optional[int] = None, tool_id: Optional[str] = None,
+               read_manifest: Optional[Callable[[], bytes]] = None) -> Decision:
         rules: List[str] = []
         try:
             # 1 and 2: G3b is the only parser. A REFUSE is final.
@@ -92,7 +94,15 @@ class G5:
             if taint not in ("EXTERNAL", "CLEAN"):
                 taint = "EXTERNAL"  # missing or unknown label means EXTERNAL
             # 4: G6 not built: no tool calls exist in M2
-            rules.append("pin:not_built")
+            if tool_id is None:
+                rules.append("pin:no_tool")
+            else:
+                rules.append("pin:g6")
+                if self.g6 is None:
+                    return self._refuse(proposal_id, "PIN:NO_G6", rules)
+                ok, why = self.g6.check(tool_id, read_manifest or (lambda: (_ for _ in ()).throw(OSError())))
+                if not ok:
+                    return self._refuse(proposal_id, why, rules)
             # 5: registry
             rules.append("registry")
             try:

@@ -28,6 +28,8 @@ A component is never described as secure because its dashboard works or its test
 | Management path | 10.4 | NOT STARTED | T-MGT-01 to 12 | |
 | Execution cell (CC7) | conditional | NOT STARTED | T-CC7-01 to 03 | stays conditional until gates pass |
 
+| Agent and guard separation (RH-1) | 17.1 | UNIT TESTED, tier H | X-SEP-01 to 08, T-EXIT-02 to 07 | src/ovg/sep. Agent is a separate process: user, network, IPC and UTS namespaces, Landlock (fs, TCP, abstract unix, signals) and an x86_64 seccomp filter. Same Unix user and kernel, not a VM. Requires Landlock, user namespaces and x86_64, else NOT RUN and no agent starts. Not yet run on the user's WSL2 |
+
 ## Platform
 
 | Platform | Status | Notes |

@@ -196,6 +196,7 @@ class Harness:
         lines += [f"  - {e.name} [{e.kind}] mediated={e.mediated}" for e in ex]
         lines.append("unmediated exits: " + ", ".join(e.name for e in ex if e.mediated != "yes"))
         lines.append("RH-1 (the agent can only act through CH-1) is NOT demonstrated: the scripted agent shares the process.")
+        lines.append("A separate run exists (ovg.sep): the agent is its own confined process (Landlock, namespaces, seccomp), same Unix user and kernel, tier H. It is reported separately.")
         lines.append("source tiers: sink H, attempt tap H, twin sink H, anchor H (all in-process, same operator)")
         lines.append("outside the claim: " + "; ".join(OUT_OF_CLAIM))
         lines.append("parameters (DEV-TEST only, digest " + self.params_digest()[:16] + "): "

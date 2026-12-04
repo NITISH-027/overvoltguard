@@ -317,7 +317,7 @@ def parse_record(blob: bytes) -> Dict:
     if f[11][0] != "R" or len(bf) != len(spec):
         raise CE1Error("FIELD", "body does not match its schema")
     body = {}
-    for (name, kind), (tag, val) in zip(spec, bf):
+    for (name, kind), (tag, val) in zip(spec, bf, strict=False):
         k = kind.rstrip("?")
         if tag == "N":
             if not kind.endswith("?"):
@@ -443,7 +443,7 @@ def verify_chain(blobs: Sequence[bytes], genesis: bytes, chain_id: str, keys: Di
                 refuse.append(r)
         elif t in ("RESERVATION", "BOUNDARY", "OUTCOME"):
             stages.setdefault(b["token_id"], {}).setdefault(t, []).append(r["seq"])
-    for tid, ds in allow_tokens.items():
+    for _tid, ds in allow_tokens.items():
         if len(ds) > 1:
             fail("IC-7", ds[1]["seq"])
     for tid, st in stages.items():
@@ -488,7 +488,7 @@ def verify_chain(blobs: Sequence[bytes], genesis: bytes, chain_id: str, keys: Di
     ticks = [r for r in good if r["rec_type"] == "TICK"]
     gap_seqs = [r["seq"] for r in good if r["rec_type"] == "GAP"]
     limit = p_tick_us * (1 + tick_tol)
-    for a, b in zip(ticks, ticks[1:]):
+    for a, b in zip(ticks, ticks[1:], strict=False):
         if b["ts_wall"] - a["ts_wall"] > limit:
             if any(a["seq"] < g < b["seq"] for g in gap_seqs):
                 explained += 1

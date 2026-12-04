@@ -134,7 +134,7 @@ def canonical_percent(s: str, allow_slash: bool, what: str) -> str:
             try:
                 octet = int(hx, 16)
             except ValueError:
-                raise Refuse("AMB", f"non-hex triplet in {what}")
+                raise Refuse("AMB", f"non-hex triplet in {what}") from None
             if len(hx) != 2:
                 raise Refuse("AMB", f"bad triplet in {what}")
             if octet in (0x00, 0x2F, 0x5C):

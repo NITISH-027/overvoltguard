@@ -38,7 +38,7 @@ class Schema:
         if len(rest) != len(self.fields):
             raise CE1Error("FIELD", "field count mismatch")
         out: Dict[str, object] = {}
-        for (fname, tag), v in zip(self.fields, rest):
+        for (fname, tag), v in zip(self.fields, rest, strict=False):
             if v[0] != tag:
                 raise CE1Error("TYPE", f"{fname}: expected tag {tag}, got {v[0]}")
             out[fname] = v[1]

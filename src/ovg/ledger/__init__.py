@@ -23,7 +23,7 @@ import re
 import sqlite3
 import threading
 import urllib.parse
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 PARAM_NAMES = ("p_n", "p_l", "p_theta", "p_theta_alert", "p_minreg", "p_depth", "p_rate")
@@ -236,7 +236,7 @@ class Ledger:
                 found.setdefault(rid, set()).update(s)
             for rid, r in rm.items():
                 runmax[rid] = max(runmax.get(rid, 0), r)
-        for rid, r in runmax.items():
+        for _rid, r in runmax.items():
             if r >= self.p.p_l:
                 return None, "LEDGER_CONTIGUOUS"
         if not found:

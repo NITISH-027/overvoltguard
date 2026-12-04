@@ -38,6 +38,7 @@ P = {
 
 
 def ic(n: str, cls: str = "") -> str:
+    """One inline SVG icon by name."""
     return f'<svg class="i {cls}" viewBox="0 0 24 24" aria-hidden="true">{P[n]}</svg>'
 
 
@@ -50,21 +51,25 @@ SKIP = '<body><a class="skip" href="#main">Skip to content</a>'
 
 
 def head(title: str, extra: str = "") -> str:
+    """The HTML head and skip link shared by every page."""
     return ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{html.escape(title)}</title><link rel="stylesheet" href="/static/app.css">{extra}' + SKIP)
 
 
 def scripts(page: str) -> str:
+    """The script tag for one page."""
     return f'<script src="/static/ui.js" data-page="{page}" defer></script>'
 
 
 def topbar(active: str = "") -> str:
+    """Landing page top bar."""
     items = "".join(f'<a href="{u}"{" class=on aria-current=page" if n == active else ""}>{n}</a>' for n, u in NAV)
     return (f'<div class="top"><a class="logo" href="/">overvolt</a><nav class="pillnav" aria-label="Main">{items}</nav>'
             f'<a class="wbtn" href="/dashboard">Open dashboard {ic("ane")}</a></div>')
 
 
 def landing() -> str:
+    """The landing page (hero, how it works, features, call to action, footer)."""
     flow = [("doc", "Task"), ("docsign", "Contract"), ("search", "Check"), ("people", "Decision"), ("docsearch", "Evidence")]
     fr = '<span class="ar">' + ic("ar") + "</span>"
     fl = fr.join(f'<span class="st">{ic(i)}{n}</span>' for i, n in flow)
@@ -123,12 +128,14 @@ _LEVEL = re.compile(r'<h([3-6])(?![^>]*aria-level)')
 
 
 def shell(title: str, active: str, body: str, page: str, top: str = "") -> str:
+    """App layout: side navigation, one hidden h1, then the page body."""
     body = _LEVEL.sub(r'<h\1 aria-level="2"', body)     # app pages: one h1 (hidden), sections are level 2 for screen readers
     return (head(title) + '<div class="app">' + _side(active) + '<main class="main" id="main" tabindex="-1"><h1 class="sr">' + html.escape(title) + '</h1>'
             + (top or '<div class="bar"><span style="margin-right:auto"></span><span id="gstate" class="pill"></span></div>') + body + TAIL + "</main></div>" + scripts(page))
 
 
 def demo() -> str:
+    """The demo page: the real harness and guard service behind five buttons, plus the text scanner panel."""
     body = f'''<div class="canvas"><div class="grid" id="grid"><div class="stage">
 <svg class="wire" viewBox="0 0 873 620" aria-hidden="true"><path d="M218 298 C245 298 240 230 265 230"/><path d="M218 298 C245 298 240 369 267 369"/><path d="M461 230 C495 230 490 296 517 296"/><path d="M462 369 C495 369 490 310 517 310"/><path d="M585 303 L630 303"/><circle cx="218" cy="298" r="4"/><circle cx="265" cy="230" r="4"/><circle cx="267" cy="369" r="4"/><circle cx="461" cy="230" r="4"/><circle cx="462" cy="369" r="4"/><circle cx="517" cy="296" r="4"/><circle cx="517" cy="310" r="4"/><circle cx="630" cy="303" r="4"/></svg>
 <div class="nd" style="left:15px;top:226px;width:203px"><h5>{ic("doc")}Task</h5><div class="box" id="d-task">No run yet. Press Run attack or Run normal.</div><div class="tags"><span class="tag">Attack</span><span class="tag">Normal</span></div></div>
@@ -152,6 +159,7 @@ def demo() -> str:
 
 
 def dashboard() -> str:
+    """The dashboard home page. Numbers are filled in by ui.js from the real API."""
     rail = ('<nav class="rail-n" aria-label="Main"><a class="bz" href="/" aria-label="OverVolt Guard, home">' + ic("bolt") + '</a><a href="/dashboard" class="on" title="Home">' + ic("home") + '</a><a href="/task" title="Task">' + ic("tasks") + '</a>'
             '<a href="/incidents" title="Incidents">' + ic("warn") + '</a><a href="/results" title="Evidence">' + ic("doc") + '</a><a href="/manage" title="Management">' + ic("sliders") + '</a><div class="grow"></div>'
             '<a href="/demo" title="Demo">' + ic("play") + "</a></nav>")
@@ -166,6 +174,7 @@ def dashboard() -> str:
 
 
 def results() -> str:
+    """The evidence page: register counts by area and the bundle verifier."""
     body = f'''<div class="bar"><span style="margin-right:auto"></span><span id="gstate" class="pill"></span></div><div class="res">
 <section class="panel"><div class="hd"><div class="ib" style="background:#14391f;color:#5dff8b;border:1px solid #2a6a3a">{ic("verify")}</div><div><h3>Checks by area</h3><small id="r-sum">...</small></div><div class="seg" id="seg"><button class="on" data-v="area">Area</button><button data-v="scene">Scene</button></div></div>
 <div class="chips"><span class="chip p"><i></i>Passed</span><span class="chip nr"><i></i>Not run</span><span class="chip f"><i></i>Failed</span></div><div class="bars" id="bars"></div><div class="axis"><span>Run</span><span>All checks</span></div>
@@ -182,12 +191,14 @@ def results() -> str:
 
 
 def listing_incidents() -> str:
+    """The incidents list page."""
     body = ('<div class="bar"><span style="margin-right:auto"></span><span id="gstate" class="pill"></span></div><div class="pg"><h2>Incidents <span class="nb">not from a design image</span></h2>'
             '<p class="lead">Every evidence bundle under the bundle folder, re-verified now. The verifier re-derives each label from the recorded chain.</p><div id="inc"></div></div>')
     return shell("Incidents", "incidents", body, "incidents", " ")
 
 
 def incident(name: str, verdict: str, rederived: bool, rows: str, raw: bool) -> str:
+    """One incident page for a verified evidence bundle."""
     n = html.escape(name)
     body = (f'<div class="bar"><span style="margin-right:auto"></span><span id="gstate" class="pill"></span></div><div class="pg"><h2>Incident {n} <span class="nb">not from a design image</span></h2>'
             f'<p class="lead">Verifier verdict: <b>{html.escape(verdict)}</b> ({"RE-DERIVED" if rederived else "NOT RE-DERIVED"}). Tier H, same author. The keys come from the same run.</p>{rows}'
@@ -196,6 +207,7 @@ def incident(name: str, verdict: str, rederived: bool, rows: str, raw: bool) -> 
 
 
 def manage(state: dict) -> str:
+    """The management page: freeze state, pending changes and unset parameters. It has no action buttons."""
     pend = "".join(f"<tr><td>{html.escape(c)}</td><td>{html.escape(v['kind'])}</td><td>PENDING, cannot apply: the admin path is not built</td></tr>" for c, v in state["pending"].items())
     un = "".join(f"<li>{html.escape(u)}</li>" for u in state["unset"])
     body = (f'<div class="bar"><span style="margin-right:auto"></span><span id="gstate" class="pill"></span></div><div class="pg"><h2>Management <span class="nb">not from a design image</span></h2>'
@@ -207,6 +219,7 @@ def manage(state: dict) -> str:
 
 
 def directory(principals: dict) -> str:
+    """The directory page: principals and their status."""
     rows = "".join(f"<tr><td>{html.escape(a)}</td><td>{html.escape(s)}</td></tr>" for a, s in sorted(principals.items()))
     body = ('<div class="bar"><span style="margin-right:auto"></span><span id="gstate" class="pill"></span></div><div class="pg"><h2>Directory <span class="nb">not from a design image</span></h2>'
             '<p class="lead">Only ACTIVE entries can be a recipient. A new contact is a CANDIDATE. Promotion needs the admin path, which is not built.</p>'

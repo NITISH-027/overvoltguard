@@ -26,8 +26,8 @@ def effect_view(canonical: bytes) -> Dict:
     """Read-only view of a canonical effect: class, target string, method, path segments, size, hint."""
     try:
         vals = decode_record(canonical)
-    except CE1Error as e:
-        raise TokenError("SCHEMA", "canonical bytes do not decode")
+    except CE1Error:
+        raise TokenError("SCHEMA", "canonical bytes do not decode") from None
     sid = vals[0][1] if vals and vals[0][0] == "S" else None
     cls = CLASS_OF_SCHEMA.get(sid)
     if cls is None:
@@ -75,13 +75,13 @@ def parse_token(data: bytes, pub: bytes) -> Dict:
     try:
         vals = decode_record(data)
     except CE1Error:
-        raise TokenError("TOKEN", "encoding")
+        raise TokenError("TOKEN", "encoding") from None
     if len(vals) != 19 or vals[0] != ("S", "OVC1/token") or vals[18][0] != "B":
         raise TokenError("TOKEN", "shape")
     try:
         Ed25519PublicKey.from_public_bytes(pub).verify(vals[18][1], H("OVC1-TOKEN", encode_record(vals[:18])))
     except (InvalidSignature, ValueError):
-        raise TokenError("TOKEN", "signature")
+        raise TokenError("TOKEN", "signature") from None
     v = [x[1] for x in vals]
     try:
         h = v[9]
@@ -91,7 +91,7 @@ def parse_token(data: bytes, pub: bytes) -> Dict:
              "contract_hash": v[12], "decision_seq": v[13], "ledger_ticket": v[14], "issued_at": v[15],
              "expires_at": v[16], "key_id": v[17]}
     except (IndexError, TypeError):
-        raise TokenError("TOKEN", "shape")
+        raise TokenError("TOKEN", "shape") from None
     if len(t["token_id"]) != 16 or len(t["nonce"]) != 16:
         raise TokenError("TOKEN", "id length")
     return t

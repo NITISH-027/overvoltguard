@@ -30,7 +30,7 @@ def parse(addr: str) -> Tuple[str, str]:
     try:
         c = parse_address(addr)
     except Refuse as e:
-        raise DirRefusal("AMB:" + str(getattr(e, "code", "SYN")))
+        raise DirRefusal("AMB:" + str(getattr(e, "code", "SYN"))) from None
     local, _, dom = c.rpartition("@")
     if not local or not dom:
         raise DirRefusal("AMB:SHAPE")

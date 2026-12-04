@@ -53,7 +53,7 @@ def canonicalise(effect_class, proposal, cfg: Config, ip_allow: tuple = ()) -> R
         return Result(True, canonical=out)
     except Refuse as r:
         return Result(False, code=r.code, detail=r.detail)
-    except (CE1Error,) as e:
+    except CE1Error as e:
         return Result(False, code=e.code if e.code in ("ENC", "NFC", "CTRL", "TYPE", "LEN", "FIELD") else "ENC", detail=e.detail)
     except RecursionError:
         return Result(False, code="RESOURCE", detail="recursion")

@@ -211,7 +211,7 @@ class GuardService:
                 return {"ok": False, "reason": "NEEDS_DECISION", "scan": r,
                         "note": "the owner decision path (admin) is not built, so a flagged item stays unsigned"}
         targets = [(t.split(":", 1)[0].upper(), t.split(":", 1)[1]) for t in a["targets"]]
-        for c, t in targets:
+        for c, _t in targets:
             if c not in ("FREAD", "FWRITE", "HTTP", "MSG"):
                 return {"ok": False, "reason": "bad class " + c}
         if self.is_frozen() and not a.get("preview"):

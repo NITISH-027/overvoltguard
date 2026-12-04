@@ -95,7 +95,7 @@ def parse_contract(data: bytes) -> Dict:
     try:
         vals = decode_record(data)
     except CE1Error as e:
-        raise ContractError("CONTRACT", f"encoding: {e.code}")
+        raise ContractError("CONTRACT", f"encoding: {e.code}") from None
     if len(vals) != 15 or vals[0] != ("S", SCHEMA):
         raise ContractError("CONTRACT", "schema or field count")
     cid = _t(vals[1], "B", "contract_id")

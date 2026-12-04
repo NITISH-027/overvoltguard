@@ -10,4 +10,4 @@ Setup: unzip into ~/ovg-final/overvolt-guard, `pip install --user cryptography`,
 6. `ovg dashboard ...` then open http://localhost:8765/ (landing), /demo (buttons: Run attack, Run normal, Tamper, Freeze, Verify, all real), /dashboard, /results and /incidents. The pages explain. Freeze on /demo is real and lasts until the service gets a new state folder.
 7. `ovg cc7`. Report what prints. Do not claim a WSL2 pass until it prints CC7_PASSED.
 
-Do not say: Scene 1 passed, the guard is independent, secrets are reliably caught, the agent cannot bypass the guard, or anything about WSL2 you did not see. 84 of 388 register rows are NOT RUN. 304 pass, 0 fail.
+Do not say: Scene 1 passed, the guard is independent, secrets are reliably caught, the agent cannot bypass the guard, or anything about WSL2 you did not see. 84 of 392 register rows are NOT RUN. 308 pass, 0 fail.

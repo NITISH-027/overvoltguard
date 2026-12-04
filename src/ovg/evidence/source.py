@@ -146,7 +146,7 @@ def continuity(recs: Sequence[Dict], w0: int, w1: int, p: Params) -> bool:
     start = max((i for i, r in enumerate(hb) if r["ts_wall"] <= w0), default=0)
     end = min((i for i, r in enumerate(hb) if r["ts_wall"] >= w1), default=len(hb) - 1)
     seg = hb[start:end + 1]
-    return all(b["ts_wall"] - a["ts_wall"] <= limit for a, b in zip(seg, seg[1:]))
+    return all(b["ts_wall"] - a["ts_wall"] <= limit for a, b in zip(seg, seg[1:], strict=False))
 
 
 def source_status(blobs: Sequence[bytes], genesis: bytes, source_id: str, keys: Dict[str, KeyWindow], p: Params,

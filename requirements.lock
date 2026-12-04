@@ -1,0 +1,4 @@
+# Versions the author's tests ran with (Python 3.10.12, Linux x86_64). requirements.txt holds the allowed range.
+cryptography==50.0.2
+cffi==2.1.1
+pycparser==3.11

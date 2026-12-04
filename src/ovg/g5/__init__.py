@@ -173,7 +173,7 @@ class G5:
             token = sign_token(self.key, tok)
             self._seq[session_id] = seq_no
             return Decision(True, "ALLOWED", rules, dseq, token)
-        except TokenError as e:
+        except TokenError:
             return self._refuse(proposal_id, "SCHEMA", rules)
         except Exception as e:  # any error in a TRUSTED step is fail closed
             return self._refuse(proposal_id, "ERR:" + type(e).__name__, rules)

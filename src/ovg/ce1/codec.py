@@ -53,7 +53,7 @@ def _check_string(s: str) -> bytes:
     try:
         b = s.encode("utf-8", "strict")
     except UnicodeEncodeError:
-        raise CE1Error("ENC", "unpaired surrogate")
+        raise CE1Error("ENC", "unpaired surrogate") from None
     if unicodedata.normalize("NFC", s) != s:
         raise CE1Error("NFC", "string is not NFC")
     return b
@@ -122,7 +122,7 @@ def decode_field(r: _Reader) -> Value:
         try:
             s = body.decode("utf-8", "strict")
         except UnicodeDecodeError:
-            raise CE1Error("ENC", "string is not UTF-8")
+            raise CE1Error("ENC", "string is not UTF-8") from None
         _check_string(s)
         return ("S", s)
     if t == "B":

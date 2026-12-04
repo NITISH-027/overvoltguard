@@ -19,7 +19,7 @@ STATIC = Path(__file__).resolve().parent / "static"
 # Which register group counts toward which area. Written down here so the bars can be checked by hand.
 AREAS = OrderedDict([
     ("Core guard", ["T-AUTH", "T-CAN", "T-CHN", "T-CTR", "T-DEC", "T-ENC", "T-EXE", "T-EXIT", "T-LBL", "T-LIN", "T-TOK",
-                    "X-HRN", "X-CLI", "X-SVC", "X-DSH", "X-WIRE", "X-WEB", "X-CLS"]),
+                    "X-HRN", "X-CLI", "X-SVC", "X-DSH", "X-WIRE", "X-WEB", "X-CLS", "X-DOC"]),
     ("Management", ["T-MGT"]),
     ("Containment", ["T-CC7", "X-CC7", "X-SEP", "X-RES"]),
     ("Ledger", ["T-LED", "X-LED", "T-PIN", "X-PIN"]),
@@ -34,7 +34,19 @@ def register_rows() -> List[Dict]:
         return list(csv.DictReader(f))
 
 
+_STATS_CACHE: Dict = {}
+
+
 def register_stats() -> Dict:
+    """Register counts by area. Cached until the CSV file changes (checked by its modification time), so the page does not re-read it on every call."""
+    f = ROOT / "docs" / "registers" / "test-register.csv"
+    key = (f.stat().st_mtime_ns, f.stat().st_size)
+    if _STATS_CACHE.get("key") != key:
+        _STATS_CACHE.update(key=key, value=_compute_stats())
+    return _STATS_CACHE["value"]
+
+
+def _compute_stats() -> Dict:
     rows = register_rows()
     tot = {"total": len(rows), "pass": 0, "fail": 0, "not_run": 0}
     by_group: Dict[str, Dict[str, int]] = {}

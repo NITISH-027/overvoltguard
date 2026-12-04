@@ -1,0 +1,8 @@
+[run]
+source = src/ovg
+concurrency = thread
+[report]
+skip_empty = True
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:

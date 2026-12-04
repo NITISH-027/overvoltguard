@@ -125,7 +125,7 @@ class G2v:
         try:
             c = C.parse_contract(sub.contract_bytes)
         except C.ContractError as e:
-            raise Refusal("CONTRACT", e.detail)
+            raise Refusal("CONTRACT", e.detail) from None
         # S-8 consistency: duplicate or contradictory clauses
         seen = set()
         for cl in c["clauses"]:
@@ -139,7 +139,7 @@ class G2v:
                 if d["effect_class"] == cl["effect_class"] and d["target"] in cl["targets"]:
                     raise Refusal("S8", "clause target is also denied")
         # S-2 canonical clause values, CL-1, CL-2
-        for i, cl in enumerate(c["clauses"]):
+        for _i, cl in enumerate(c["clauses"]):
             if cl["effect_class"] not in sub.permitted_classes:
                 raise Refusal("S6", "effect class not permitted")
             for t in cl["targets"]:
@@ -163,7 +163,7 @@ class G2v:
                         "[lookalike]" not in sub.rendered_text:
                     raise Refusal("S5", "lookalike without a flag in the rendering")
         # S-6 expiry
-        now = self.now()
+        self.now()
         if c["expires_at"] <= c["issued_at"] or c["expires_at"] > sub.task_end or \
                 c["expires_at"] - c["issued_at"] > self.p_ctr_max:
             raise Refusal("S6X", "expiry beyond task end or P-CTR-MAX")
@@ -288,7 +288,7 @@ def verify_contract(envelope: bytes, root_public: bytes, rev: RevocationRegister
         e = ENV.parse(envelope)
         c = C.parse_contract(e["contract"])
     except (CE1Error, C.ContractError) as ex:
-        raise Refusal("CONTRACT", "envelope or contract: " + getattr(ex, "code", "?"))
+        raise Refusal("CONTRACT", "envelope or contract: " + getattr(ex, "code", "?")) from None
     # 2
     h = H("OVC1-CONTRACT", e["contract"])
     if h != e["contract_hash"]:
@@ -300,7 +300,7 @@ def verify_contract(envelope: bytes, root_public: bytes, rev: RevocationRegister
                               ("S", cert["task_id"]), ("T", cert["not_before"]), ("T", cert["not_after"])])
         Ed25519PublicKey.from_public_bytes(root_public).verify(cert["root_sig"], tagged("OVC1-KEYCERT", body))
     except (CE1Error, InvalidSignature, ValueError):
-        raise Refusal("CONTRACT", "key_cert invalid")
+        raise Refusal("CONTRACT", "key_cert invalid") from None
     if cert["key_id"] != e["key_id"] or cert["key_id"] != c["issuer_key_id"] or cert["task_id"] != c["task_id"] \
             or not (cert["not_before"] <= c["issued_at"] and c["expires_at"] <= cert["not_after"]):
         raise Refusal("CONTRACT", "key_cert does not cover this contract")
@@ -308,7 +308,7 @@ def verify_contract(envelope: bytes, root_public: bytes, rev: RevocationRegister
     try:
         Ed25519PublicKey.from_public_bytes(cert["pubkey"]).verify(e["signature"], h)
     except (InvalidSignature, ValueError):
-        raise Refusal("CONTRACT", "signature invalid")
+        raise Refusal("CONTRACT", "signature invalid") from None
     # 5
     if not rev.reachable():
         raise Refusal("REVOKE_UNREACHABLE", "revocation register unreachable (fail closed)")

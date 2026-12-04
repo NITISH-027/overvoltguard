@@ -11,3 +11,11 @@ ovg = "ovg.cli.main:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.ruff]
+line-length = 200
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E9", "F", "B"]
+ignore = ["E701", "E702", "E731"]

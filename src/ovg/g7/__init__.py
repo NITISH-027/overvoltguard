@@ -4,7 +4,6 @@ from __future__ import annotations
 import os
 from typing import Callable, Dict, List, Optional
 
-from ..ce1.codec import H
 from ..executors import ExecOrder, Executor, Result
 from ..g2v.signer import ENV, Refusal, TokenView, verify_contract
 from ..g5.token import TokenError, effect_digest, effect_view, parse_token
@@ -76,7 +75,7 @@ class G7:
         # V-C steps 1 to 11, with the token's fields; count is reserved atomically later
         clause_idx: List[int] = []
         try:
-            env = ENV.parse(contract_envelope)
+            ENV.parse(contract_envelope)
             tv = TokenView(task_id=t["task_id"], session_id=t["session_id"], contract_hash=t["contract_hash"],
                            effect_class=view["class"], target=view["target"], method=view["method"],
                            path_segments=view["path_segments"], body_len=view["size"])

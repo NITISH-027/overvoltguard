@@ -121,6 +121,20 @@ class T(unittest.TestCase):
         for k in ("Permissions-Policy", "Cross-Origin-Opener-Policy", "Cross-Origin-Resource-Policy", "Content-Security-Policy"): self.assertIn(k, hd)
         self.assertNotIn("Strict-Transport-Security", hd)     # local http server: HSTS only when hosted
 
+    def test_x_web_11_rate_limit_on_write_endpoints(self):
+        import threading
+        from ovg.dash import make_server
+        srv = make_server(self.st, self.br, 0, rate=(3, 60)); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        u = "http://127.0.0.1:%d" % srv.server_address[1]
+        try:
+            h = {"Content-Type": "application/json", "X-OVG": "1"}
+            codes = [get(u + "/api/demo/scan", b'{"text":"hello"}', h)[0] for _ in range(5)]
+            self.assertEqual(codes, [200, 200, 200, 429, 429])
+            self.assertEqual(get(u + "/")[0], 200)                    # pages are not limited
+            self.assertNotIn(b"Traceback", get(u + "/api/demo/scan", b'{"text":"x"}', h)[1])
+        finally:
+            srv.shutdown()
+
     def test_x_web_07_responsive_and_footer(self):
         css = open(os.path.join(ROOT, "src/ovg/web/static/app.css")).read()
         self.assertIn("@media (max-width:1100px)", css); self.assertIn("@media (max-width:700px)", css)

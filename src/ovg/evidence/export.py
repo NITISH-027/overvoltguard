@@ -83,7 +83,7 @@ class Twin:
             twin_canon = tamper(twin_canon)
         res = self.executor.run(ExecOrder(os.urandom(16), os.urandom(16), 1, 2, twin_canon,
                                           H("OVC1-EFFECT", twin_canon), {}, {}))
-        before = len(self.w.blobs)
+        len(self.w.blobs)
         for m in self.messages():
             self.w.observe(obs_id=f"twin:{m['ack']}", effect="yes", canary_id=canary_id if canary_id in m["to"][0] else "",
                            ack=m["ack"], body_sha256=m["body_sha256"])

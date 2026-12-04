@@ -6,7 +6,7 @@ checked before a token by G5 when a tool_id is given. A real tool-calling execut
 import hashlib
 import sqlite3
 import threading
-from typing import Callable, Optional, Tuple
+from typing import Callable, Tuple
 
 
 class PinRefusal(Exception):

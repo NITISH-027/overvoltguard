@@ -21,6 +21,7 @@ from typing import List, Optional
 from urllib.parse import parse_qs, urlparse
 
 from ..g8.chain import KeyWindow
+from .ratelimit import RateLimiter, DEFAULT_LIMIT, DEFAULT_WINDOW_S
 from ..panel.render import build_panel, render_html
 from ..service import client_call
 from .. import web
@@ -38,7 +39,8 @@ NAME_OK = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 
 
 def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optional[List[str]] = None,
-                host: str = "127.0.0.1", extra_hosts: Optional[List[str]] = None) -> ThreadingHTTPServer:
+                host: str = "127.0.0.1", extra_hosts: Optional[List[str]] = None,
+                rate: tuple = (DEFAULT_LIMIT, DEFAULT_WINDOW_S)) -> ThreadingHTTPServer:
     """host and extra_hosts are opt-in for a hosted demo (render_start.py). The default stays localhost only."""
     sock = os.path.join(state, "guard.sock")
     never = [x.encode() for x in (never_show or []) if x]
@@ -52,6 +54,7 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
         return sorted(d for d in os.listdir(bundle_root) if NAME_OK.match(d) and os.path.isdir(os.path.join(bundle_root, d)))
 
     import mimetypes
+    limiter = RateLimiter(*rate)
     mimetypes.add_type("image/webp", ".webp")
     big = threading.Lock()
     srv_port = []
@@ -233,6 +236,8 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
             u = urlparse(self.path)
             if not self.host_ok():
                 return self.send(403, b"forbidden host", "text/plain")
+            if not limiter.allow(self.client_address[0]):     # write endpoints only: pages and static files are not limited
+                return self.jsend({"ok": False, "reason": "too many requests, try again in a minute"}, 429)
             if u.path.startswith("/api/demo/"):
                 return self.api_post(u.path)
             n = min(int(self.headers.get("Content-Length") or 0), 8192)
@@ -247,7 +252,7 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
             if not r.get("ok"):
                 return self.send(200, page("Task", "<p>Refused: " + html.escape(str(r.get("reason"))) + "</p>"))
             if r.get("preview"):
-                tv = "".join(f"{html.escape(t)}\n" for t in targets)
+                "".join(f"{html.escape(t)}\n" for t in targets)
                 return self.send(200, page("Preview", "<h2>Plain words</h2><pre>" + html.escape(r["plain_words"]) + "</pre>"
                                  "<form method=post action=/task/submit><input type=hidden name=targets value=\"" + html.escape("\n".join(targets), quote=True) + "\">"
                                  "<button>Submit to the guard</button></form><p>Nothing is signed until you submit.</p>"))

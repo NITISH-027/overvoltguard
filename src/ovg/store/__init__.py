@@ -141,7 +141,7 @@ class ConsumeStore(RevocationRegister):
         self._check()
         r = self.db.execute("SELECT state, reservation_seq, contract_id, clause_index, session_id, detail FROM tokens"
                             " WHERE token_id=?", (token_id,)).fetchone()
-        return dict(zip(("state", "reservation_seq", "contract_id", "clause_index", "session_id", "detail"), r)) if r else None
+        return dict(zip(("state", "reservation_seq", "contract_id", "clause_index", "session_id", "detail"), r, strict=False)) if r else None
 
     def last_seq(self, session_id: str) -> int:
         self._check()

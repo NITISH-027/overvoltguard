@@ -118,7 +118,7 @@ class SepRun:
 
     def run(self) -> "SepRun":
         g, a = socket.socketpair()
-        scratch_ok = os.path.dirname(self.h.ws)
+        os.path.dirname(self.h.ws)
         preexec = None
         if self.confined:
             if not confine.available():
@@ -160,7 +160,6 @@ class SepRun:
     def exit_report(self) -> Dict:
         """E7 on the confined run. The mediated half now exists for the exits listed below. Wording follows the fixed rule."""
         from ..evidence.exit_probe import Exit, report as xr
-        direct = ["file", "network", "subprocess", "dns", "ipc"]
         ex = [Exit("CH-1 MSG", "message", "yes"), Exit("CH-1 FREAD", "file", "yes"), Exit("CH-1 FWRITE", "file", "yes"),
               Exit("CH-1 HTTP", "network", "yes"), Exit("agent direct file access", "file", "yes"),
               Exit("agent direct network (TCP, UDP)", "network", "yes"), Exit("agent subprocess", "subprocess", "yes"),

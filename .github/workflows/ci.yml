@@ -11,8 +11,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
-      - run: python -m pip install -r requirements.txt
-      - name: Lint (project AST checker)
+      - run: python -m pip install -r requirements.txt coverage ruff
+      - name: Lint (project checker)
         run: PYTHONPATH=src python tools/lint_ast.py
-      - name: Tests
-        run: PYTHONPATH=src:. python -W ignore -m unittest discover -s tests -t .
+      - name: Lint (ruff, real errors only)
+        run: ruff check src tools render_start.py
+      - name: Tests with coverage
+        run: |
+          PYTHONPATH=src:. python -W ignore -m coverage run -m unittest discover -s tests -t .
+          python -m coverage report

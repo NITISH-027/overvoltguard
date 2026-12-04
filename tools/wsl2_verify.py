@@ -307,7 +307,6 @@ def evidence_checks():
         else:
             rec("EV-02", "NOT RUN", "opt-in only: re-run with --windows (writes and deletes one temp file under /mnt/c/Users/Public)")
         rec("EV-03", "UNVERIFIED", "Windows can read and WRITE this Ubuntu filesystem through \\\\wsl$ and the Windows administrator can modify it. Evidence kept only here is tier H (same host). Tier O needs a source the guard host cannot write")
-        w = "" 
         rc, out = (1, "") if not FLAGS["windows"] else sh("powershell.exe -NoProfile -Command \"[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()\" 2>/dev/null", timeout=20)
         if rc == 0 and out.strip().isdigit():
             drift = int(time.time()) - int(out.strip())

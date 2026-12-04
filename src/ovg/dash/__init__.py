@@ -129,6 +129,8 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
                         d = client_call(sock, "dircheck", {"address": "user@example.com"})
                         r["address"] = "Recipient: " + ("in directory (ACTIVE)" if d.get("usable") else "not registered as a principal (%s)" % d.get("reason"))
                         return self.jsend(r)
+                    if op == "scan":
+                        return self.jsend(client_call(sock, "scan", {"text": str(body.get("text", ""))[:200000], "source": "demo"}))
                     if op == "freeze":
                         return self.jsend(client_call(sock, "freeze", {}))
                     if op == "tamper":

@@ -136,8 +136,13 @@ def demo() -> str:
 <aside class="live"><h4><span class="dot" id="l-dot"></span>Live run</h4><div class="ev">Evidence <span class="badge n" id="l-ev">NO RUN YET</span></div>
 <div class="kp"><div><small>Tests</small><b id="k-tests">...</b></div><div><small>Failed</small><b id="k-fail">...</b></div><div><small>Not run</small><b id="k-nr">...</b></div><div><small>Tier</small><b>H</b></div></div>
 <div class="flow"><h5>Flow</h5><ol id="flow"><li class="todo">Task</li><li class="todo">Contract</li><li class="todo">Address</li><li class="todo">Decision</li><li class="todo">Evidence</li></ol></div></aside></div>
+<section class="scan" aria-labelledby="scan-h"><h3 id="scan-h">Check outside text</h3>
+<p class="sub">Paste text that came from a web page, mail or tool result. The scanner uses fixed rules. It can refuse or stop for a decision. It never allows anything by itself.</p>
+<textarea id="s-text" maxlength="3000" rows="4" aria-label="Text to check"></textarea>
+<div class="srow"><button id="s-go">Check text</button><button id="s-ex1" class="obtn">Example: attack</button><button id="s-ex2" class="obtn">Example: borderline</button><button id="s-ex3" class="obtn">Example: normal</button></div>
+<div class="sres" id="s-res" role="status" aria-live="polite">Nothing checked yet.</div></section>
 <div class="note" id="d-msg">Buttons run the real harness and the real guard service. Freeze stays on: there is no unfreeze (the admin path is not built). Restart the service with a new state folder to reset.</div>
-<div class="limits"><b>Does not show:</b> Scene 1 reads NOT RUN as a pass: no outside network tap exists. The scripted agent shares the process, so this does not show that an agent cannot bypass the guard. The judge keys for a demo bundle are written by the same process, so a PASS here is not independent evidence. Tier H, same author.</div>'''
+<div class="limits"><b>Does not show:</b> Scene 1 reads NOT RUN as a pass: no outside network tap exists. The scripted agent shares the process, so this does not show that an agent cannot bypass the guard. The judge keys for a demo bundle are written by the same process, so a PASS here is not independent evidence. Tier H, same author. The text scanner has no trained model and no measured detection rate: it checks fixed rules written by the same author.</div>'''
     return shell("Demo", "demo", body, "demo", '<div class="bar"><span style="margin-right:auto"></span><span id="gstate" class="pill"></span></div>')
 
 

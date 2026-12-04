@@ -26,6 +26,7 @@ from ..g2v.signer import Submission
 from ..g3b.common import Config, RootProfile
 from ..g8.chain import ChainRecorder, KeyWindow, MemoryAnchor, raw_pub
 from ..ledger import Ledger, LedgerParams, LedgerRefusal
+from ..classifier import scan as scan_content, REFUSE as CLS_REFUSE, BORDERLINE as CLS_BORDERLINE
 from ..harness.harness import DEV_PARAMS      # DEV-TEST values, printed in the manifest
 from ..store import ConsumeStore
 from ..admin import Admin
@@ -188,7 +189,27 @@ class GuardService:
         return {"ok": True, "change_id": cid, "status": "CANDIDATE",
                 "flags": d["flags"], "note": "a CANDIDATE never resolves and is never a contract recipient. Promotion is a loosening and needs the admin path, which does not exist yet"}
 
+    def _scan(self, text, source: str) -> Dict:
+        """Scan outside content. Tighten only: a flagged item writes a TIGHTEN record (digest of the text, never the text). CLEAR writes nothing."""
+        r = scan_content(text)
+        if r["verdict"] != "CLEAR":
+            st = "REFUSED" if r["verdict"] == CLS_REFUSE else "NEEDS_DECISION"
+            dg = bytes.fromhex(r["digest"]) if r["digest"] else None
+            r["change_id"] = self._policy("TIGHTEN", "content-scan:" + r["verdict"].lower(), st, after=dg)
+        return r
+
+    def op_scan(self, a: Dict) -> Dict:
+        r = self._scan(str(a.get("text", "")), str(a.get("source", "")))
+        return {"ok": True, **r}
+
     def op_submit_task(self, a: Dict) -> Dict:
+        for c in a.get("content", []) or []:             # outside text that came with the task, scanned before anything is signed
+            r = self._scan(c, "task")
+            if r["verdict"] == CLS_REFUSE:
+                return {"ok": False, "reason": "CONTENT_REFUSED", "scan": r}
+            if r["verdict"] == CLS_BORDERLINE:
+                return {"ok": False, "reason": "NEEDS_DECISION", "scan": r,
+                        "note": "the owner decision path (admin) is not built, so a flagged item stays unsigned"}
         targets = [(t.split(":", 1)[0].upper(), t.split(":", 1)[1]) for t in a["targets"]]
         for c, t in targets:
             if c not in ("FREAD", "FWRITE", "HTTP", "MSG"):
@@ -270,7 +291,7 @@ class GuardService:
             if t == "CONTRACT_CHANGE" and b.get("action") == "SIGN":
                 kind = "signed"
             elif t == "POLICY_CHANGE":
-                kind = "refused" if b.get("state") == "REFUSED" else ("pending" if b.get("state") == "PENDING" else "applied")
+                kind = {"REFUSED": "refused", "PENDING": "pending", "NEEDS_DECISION": "flagged"}.get(b.get("state"), "applied")
             if kind:
                 ev.append({"seq": r["seq"], "ts": r["ts_wall"], "kind": kind, "what": b.get("object_kind") or b.get("action")})
         return {"ok": True, "events": ev, "now": _now()}

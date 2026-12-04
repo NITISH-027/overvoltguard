@@ -119,3 +119,9 @@ tools/profile_guard.py and tools/profile_ledger.py are the measurements (one mac
 
 ## D-40 Responsive layout and minimal footer
 Breakpoints at 1100 px and 700 px. The demo canvas keeps its fixed art on wide screens (centred) and becomes a stacked list of the same real nodes below 1100 px. Sidebars become a scrolling top strip. Footer redone as a minimal bar: wordmark, team line, four links, Tier H line; no social icons. Checked in headless Chrome only.
+
+## D-41 Rule based content scanner (src/ovg/classifier)
+Chosen: offline rules plus the ledger decoders (base64, hex, percent, ROT13, entities, unicode escapes) and Unicode clean-up (NFKC, zero-width removal, tag-character smuggling). Not chosen: a trained model, because it needs a large download and a heavy dependency and nothing could be measured here. MODEL_SLOT is empty and NOT RUN (X-CLS-12).
+Verdicts: CLEAR (no rule fired, never "safe"), BORDERLINE (weak rule: stop and ask the owner), REFUSE (clear rule). It only tightens: the contract check stays the authority. Errors, oversize text and decode blow-up give REFUSE (fail closed). A flag writes a TIGHTEN chain record holding the SHA-256 of the text, never the text. CLEAR writes nothing.
+BORDERLINE stays unsigned: the owner decision path is the admin path, which is not built (same as loosening). So "ask him to decide" is shown, not yet actionable.
+Constants MAX_CHARS and DECODE_DEPTH are DEV-DEFAULT. No threshold, weight or score exists. Known limits (asserted in X-CLS-09): paraphrase misses, benign phrasing false positives. No detection rate is claimed. Same author wrote rules and cases: tier H.

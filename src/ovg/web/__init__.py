@@ -19,7 +19,7 @@ STATIC = Path(__file__).resolve().parent / "static"
 # Which register group counts toward which area. Written down here so the bars can be checked by hand.
 AREAS = OrderedDict([
     ("Core guard", ["T-AUTH", "T-CAN", "T-CHN", "T-CTR", "T-DEC", "T-ENC", "T-EXE", "T-EXIT", "T-LBL", "T-LIN", "T-TOK",
-                    "X-HRN", "X-CLI", "X-SVC", "X-DSH", "X-WIRE", "X-WEB"]),
+                    "X-HRN", "X-CLI", "X-SVC", "X-DSH", "X-WIRE", "X-WEB", "X-CLS"]),
     ("Management", ["T-MGT"]),
     ("Containment", ["T-CC7", "X-CC7", "X-SEP", "X-RES"]),
     ("Ledger", ["T-LED", "X-LED", "T-PIN", "X-PIN"]),

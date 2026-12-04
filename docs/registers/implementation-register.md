@@ -32,6 +32,6 @@ A component is never described as secure because its dashboard works or its test
 
 | Platform | Status | Notes |
 |---|---|---|
-| Linux x86_64 (reference) | UNIT TESTED | suite 188 OK on native Linux at M3 piece 3. The user's WSL2 run covered the 112-test M2 suite only. M3 not run on WSL2 |
+| Linux x86_64 (reference) | UNIT TESTED | suite 188 OK on native Linux at M3 piece 3.  M3 not run on WSL2 |
 | WSL2 Ubuntu 22.04 on Windows 11 | EXECUTED, USER-SUPPLIED, NOT REPRODUCED | see wsl2-results.md. FS-11 FAIL (interop on). Process isolation, network observation, host-crash durability and evidence independence open |
 | Native Windows | OUTSIDE THE GUARANTEE | no claim |

@@ -27,7 +27,7 @@ Every PASS is a same-process logic result on a DEV-key, tier H build. None is an
 | T-PNL | 0 | 0 | 14 |
 | TOTAL | 208 | 0 | 72 |
 
-Unit test suite: 230 tests, all OK on native Linux x86_64. The user's WSL2 run covered the 112-test M2 suite only.
+Unit test suite: 230 tests, all OK on native Linux x86_64 and, as reported by the user, on WSL2 Ubuntu 22.04 (230 tests, OK, 22.852s; user-supplied, unit suite only, no isolation claim).
 
 ## Not done
 - M7 conditionals (CC6, CC7, CC8): not exposed. No gate has passed and none can in a single process.

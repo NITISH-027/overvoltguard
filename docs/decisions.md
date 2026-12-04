@@ -55,3 +55,6 @@ D-19 Bundle, verifier and twin (src/ovg/evidence/export.py). Spec points resolve
  (g) bounded is always false and cell comes from the manifest. CC7 is not built (M7), so CONTAINED cannot be reached from a real bundle.
  (h) Extra tests carry X-VER IDs. They are additions, not appendix IDs.
 
+
+## D-20 E7 exit probe scope
+E7 is built as an inventory diff, control-path canaries and a wording rule. It does not claim "no exits". T-EXIT-01, 09 and 10 PASS. T-EXIT-02 to 07 are NOT RUN because no mediated agent environment exists (zones share one process, D-11). T-EXIT-08 needs an independent person. Out-of-claim exits, including the Windows host under WSL2, are listed as data.

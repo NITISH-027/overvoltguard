@@ -32,7 +32,9 @@ SECURITY_HEADERS = (
 NAME_OK = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 
 
-def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optional[List[str]] = None) -> ThreadingHTTPServer:
+def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optional[List[str]] = None,
+                host: str = "127.0.0.1", extra_hosts: Optional[List[str]] = None) -> ThreadingHTTPServer:
+    """host and extra_hosts are opt-in for a hosted demo (render_start.py). The default stays localhost only."""
     sock = os.path.join(state, "guard.sock")
     never = [x.encode() for x in (never_show or []) if x]
 
@@ -63,7 +65,7 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
 
         def host_ok(self) -> bool:
             h = (self.headers.get("Host") or "").lower()
-            return h in ("127.0.0.1:%d" % srv_port[0], "localhost:%d" % srv_port[0])
+            return h in ("127.0.0.1:%d" % srv_port[0], "localhost:%d" % srv_port[0]) or h in [x.lower() for x in (extra_hosts or [])]
 
         def jsend(self, obj, code=200):
             return self.send(code, json.dumps(obj).encode(), "application/json")
@@ -225,6 +227,6 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
                                  "<button>Submit to the guard</button></form><p>Nothing is signed until you submit.</p>"))
             return self.send(200, page("Submitted", "<h2>Submitted</h2><p>Contract hash: <code>" + html.escape(r["contract_hash"]) + "</code></p>"))
 
-    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    srv = ThreadingHTTPServer((host, port), H)
     srv_port.append(srv.server_address[1])
     return srv

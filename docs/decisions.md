@@ -31,3 +31,15 @@ D-14 HTTP executor test sink is a local TLS server on 127.0.0.1 with a generated
 D-15 Owner decision on D-10 (2026-12-04, WhatsApp 9:33 PM, "your call", relayed by Main): no schema change. Overwrite stays always refused. FWRITE now returns NOT_EXECUTED(OVERWRITE_REFUSED) for mode overwrite before any filesystem act. T-EXE-W-04 keeps its ID and is recorded PASS against that rule, not against the appendix "unless the clause allows" wording. A test-only switch (overwrite_path_enabled, default False) lets four older tests keep exercising the replace path (symlink swap, hard link, crash). It is not reachable from a contract, proposal or token.
 
 D-16 E6 label function (src/ovg/evidence/label.py) is written from the rule table in spec 5.4, not copied from the Appendix B model. The spec table gives RN only for run events. The fallback for a run that fails RN (DETECTED if a witness is nonzero, else UNVERIFIED "run-level conditions not met") is taken from the Appendix B model and vectors V33 and V34. 38 vectors extracted from the appendix into tests/data/label_vectors.json (source digest recorded in the file).
+
+D-17 G8 audit chain (src/ovg/g8/chain.py). Choices where the spec is silent or in tension:
+ (a) Field 13 reads "hash of prev_hash then CE-1 of fields 1 to 12". Implemented literally: H(OVC1-REC, prev_hash bytes then CE-1 of fields 1..12). prev_hash also sits inside field 4, so it is hashed twice. Harmless, noted.
+ (b) IC-8 says a REFUSE has no RESERVATION, BOUNDARY or OUTCOME for its proposal_id. Spec 3.5 says a duplicate token arrival writes DECISION REFUSE with the token_id, after the first execution. Both cannot hold literally. IC-8 exempts a REFUSE that carries the token_id of an ALLOWed token.
+ (c) Chain status GAP is returned when any Gap record exists, not only when IC-2 or IC-10 needed one. Stricter than 4.5, and it keeps a restart visible to the label function.
+ (d) REC-2 is built as a two-phase write: insert (acked=0), then mark acked=1, then return. A row found unacked at start is moved to a quarantine table and a GAP(BACKFILL, backfilled yes) is written at the next seq. Seq numbers are never reused, so the lost seq is a hole explained by that GAP.
+ (e) ChainRecorder lets G5 and G7 write real chain records. Spec fields they do not supply are NULL, never invented: ledger_ticket, pins_digest, taint_state, registry_version, directory_version, mediator_id, parameters_digest, executor_log_digest, g5_key_id. G1, G4 and G6 are not built (D-9).
+ (f) P-TICK, P-ANCHOR and the tick tolerance have no default. Tests use DEV-TEST values (10 s, 30 s, 0.5). They are not proposals.
+ (g) MemoryAnchor is an in-process double. Anchor properties (append-only, own clock, own key) are NOT shown. Any claim resting on it is tier H. A real off-host anchor is not built.
+ (h) The writer key sits in the same process as the chain. Tick signatures show a key was used, not that the host is honest (LIM-HOST).
+ (i) A boot_id change not preceded by a Gap record is reported as IC-2 failure (spec 4.2 field 7).
+

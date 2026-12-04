@@ -29,7 +29,7 @@ class Clock:
 
 class Env:
     def __init__(self, targets=None, http_port=None, max_count=2, content_rule="no_registered", cafile=None, resolver=None,
-                 reopen=None, overwrite_path=True):
+                 reopen=None, overwrite_path=True, recorder=None):
         self.tmp = reopen or tempfile.mkdtemp(prefix="ovg-")
         self.ws = os.path.join(self.tmp, "ws")
         os.makedirs(os.path.join(self.ws, "in"), exist_ok=True)
@@ -38,7 +38,7 @@ class Env:
         self.cfg = Config(channels=("devsink",), hdr_allowlist=("accept", "content-type"),
                           roots={"workspace": RootProfile("workspace")})
         self.store = ConsumeStore(os.path.join(self.tmp, "store.db"))
-        self.rec = Recorder(os.path.join(self.tmp, "rec.db"))
+        self.rec = recorder(os.path.join(self.tmp, "rec.db")) if recorder else Recorder(os.path.join(self.tmp, "rec.db"))
         self.keys = KeyStore(new_dev_root())
         self.turns = {}
         self.g2v = G2v(self.keys, self.cfg, self.store, lambda t: self.turns.get(t), lambda c, t: True,

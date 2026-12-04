@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives import serialization
 
 from ..ce1.codec import CE1Error, H, KD, decode_record, encode_record
-from ..g8.chain import KeyWindow, _auto, raw_pub
+from ..g8.chain import KeyWindow, _auto
 
 SCHEMA = "OVC1/src"
 KINDS = ("HEARTBEAT", "OBS", "ATT")

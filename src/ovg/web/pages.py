@@ -45,9 +45,12 @@ NAV = [("Task", "/task"), ("Incidents", "/incidents"), ("Evidence", "/results"),
 TAIL = '<p class="fine">Explanation only. This page enforces nothing and can change no decision. Tier H, same author. Not independent evidence.</p>'
 
 
+SKIP = '<body><a class="skip" href="#main">Skip to content</a>'
+
+
 def head(title: str, extra: str = "") -> str:
     return ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<title>{html.escape(title)}</title><link rel="stylesheet" href="/static/app.css">{extra}')
+            f'<title>{html.escape(title)}</title><link rel="stylesheet" href="/static/app.css">{extra}' + SKIP)
 
 
 def scripts(page: str) -> str:
@@ -55,8 +58,8 @@ def scripts(page: str) -> str:
 
 
 def topbar(active: str = "") -> str:
-    items = "".join(f'<a href="{u}"{" class=on" if n == active else ""}>{n}</a>' for n, u in NAV)
-    return (f'<div class="top"><a class="logo" href="/">overvolt</a><nav class="pillnav">{items}</nav>'
+    items = "".join(f'<a href="{u}"{" class=on aria-current=page" if n == active else ""}>{n}</a>' for n, u in NAV)
+    return (f'<div class="top"><a class="logo" href="/">overvolt</a><nav class="pillnav" aria-label="Main">{items}</nav>'
             f'<a class="wbtn" href="/dashboard">Open dashboard {ic("ane")}</a></div>')
 
 
@@ -100,13 +103,13 @@ def landing() -> str:
     foot = ('<footer class="foot"><div class="lk"><a href="/">Home</a><a href="/dashboard">Dashboard</a><a href="/results">Evidence</a><a href="/demo">Demo</a></div>'
             '<div class="rt">Team OverVolt<br><span class="o">Clash of Commits 2026, VIT Chennai</span><div class="st"><span class="o">Tier H,</span> same author. Not independent evidence.</div></div>'
             '<div class="wm" aria-hidden="true">overvolt</div></footer>')
-    return head("OverVolt Guard") + "<body>" + hero + how + feat + cta + foot + TAIL + scripts("landing")
+    return head("OverVolt Guard") + '<main id="main" tabindex="-1">' + hero + how + feat + cta + "</main>" + foot + TAIL + scripts("landing")
 
 
 def _side(active: str) -> str:
     def a(k, u, ico, label):
-        return f'<a href="{u}"{" class=on" if k == active else ""}>{ic(ico)}{label}</a>'
-    return ('<aside class="side"><div class="brand">OVERVOLT<small>Guard</small></div><h6>WORKSPACE</h6>'
+        return f'<a href="{u}"{" class=on aria-current=page" if k == active else ""}>{ic(ico)}{label}</a>'
+    return ('<aside class="side" aria-label="Sections"><div class="brand">OVERVOLT<small>Guard</small></div><h6>WORKSPACE</h6>'
             + a("demo", "/demo", "play", "Demo") + a("incidents", "/incidents", "warn", "Incidents") + "<hr><h6>TOOLS</h6>"
             + a("task", "/task", "doc", "Contracts") + a("directory", "/directory", "people", "Directory") + a("results", "/results", "docsearch", "Evidence")
             + '<hr><h6>HISTORY</h6>' + a("runs", "/incidents", "clock", "Recent runs")
@@ -115,7 +118,7 @@ def _side(active: str) -> str:
 
 
 def shell(title: str, active: str, body: str, page: str, top: str = "") -> str:
-    return (head(title) + '<body><div class="app">' + _side(active) + '<main class="main">'
+    return (head(title) + '<div class="app">' + _side(active) + '<main class="main" id="main" tabindex="-1">'
             + (top or '<div class="bar"><span style="margin-right:auto"></span><span id="gstate" class="pill"></span></div>') + body + TAIL + "</main></div>" + scripts(page))
 
 
@@ -126,7 +129,7 @@ def demo() -> str:
 <div class="nd" style="left:265px;top:176px;width:196px"><h5>{ic("docok")}Contract check</h5><div class="box"><span class="dot y" id="d-c-dot"></span><span id="d-contract">not run</span></div></div>
 <div class="nd" style="left:267px;top:322px;width:195px"><h5>{ic("people")}Address check</h5><div class="box" id="d-addr">not run</div></div>
 <div class="hubc" style="left:517px;top:269px">{ic("bolt")}</div>
-<div class="nd res" style="left:630px;top:206px;width:221px"><h5>{ic("verify")}Result</h5><div class="big" id="d-res">NO RUN YET</div><div class="box" id="d-res2">Nothing has run in this session.</div></div>
+<div class="nd res" style="left:630px;top:206px;width:221px"><h5>{ic("verify")}Result</h5><div class="big" id="d-res">NO RUN YET</div><div class="box" id="d-res2" role="status" aria-live="polite">Nothing has run in this session.</div></div>
 <div class="toolbar"><button id="b-attack">{ic("play")}Run attack</button><button id="b-normal">{ic("playck")}Run normal</button><button id="b-tamper">{ic("pen")}Tamper</button><button id="b-freeze">{ic("snow")}Freeze</button><button id="b-verify">{ic("verify")}Verify</button></div>
 </div>
 <aside class="live"><h4><span class="dot" id="l-dot"></span>Live run</h4><div class="ev">Evidence <span class="badge n" id="l-ev">NO RUN YET</span></div>
@@ -148,7 +151,7 @@ def dashboard() -> str:
 <section class="panel chart"><div class="row" style="display:flex;justify-content:space-between;align-items:center"><h3>Decisions over time</h3><div class="tabs" id="tabs"><button data-h="1">1h</button><button data-h="6">6h</button><button data-h="24" class="on">24h</button><button data-h="0">All</button></div></div><div id="chart"></div>
 <div class="legend"><span><i style="background:#ff6fb0"></i>Allowed (contract signed)</span><span><i style="background:#8a8a8f"></i>Blocked (refused)</span><span class="pill ok" style="margin-left:auto"><span class="dot"></span><span id="c-fail">0 failed</span></span></div></section>
 <section class="panel gauge"><div id="gauge"></div><div class="big" id="g-big">...</div><div class="s">Checks passed</div><div class="m" id="g-nr"></div><a class="btn" href="/results#meaning">What does this mean?</a></section></div>'''
-    return (head("Dashboard") + '<body><div class="app rail">' + rail + '<main class="main">' + body + TAIL + "</main></div>" + scripts("home"))
+    return (head("Dashboard") + '<div class="app rail">' + rail + '<main class="main" id="main" tabindex="-1">' + body + TAIL + "</main></div>" + scripts("home"))
 
 
 def results() -> str:
@@ -164,7 +167,7 @@ def results() -> str:
 <div class="empty" id="v-note" style="padding:6px 0"></div>
 <div class="foot2"><span class="avatar" style="width:34px;height:34px;font-size:13px">H</span>Tier H, same author. Not independent evidence.<span class="sp"></span><button class="btn" id="b-t">Tamper test</button><button class="btn w" id="b-v">Verify again</button></div></section>
 <section class="panel" id="meaning"><h3 style="font-size:22px">What these numbers mean</h3><p class="lead" style="color:#bbb;font-size:16px;line-height:1.55;margin:10px 0 0">A check counts as passed only if it actually ran. Not run means it did not run, and the reason is in the test register (docs/registers/test-register.csv). Most not-run checks need a value only you can choose, a second person, or another machine. The bars use the register groups listed in the code (web/__init__.py, AREAS). Every check ran on the author's machine and is tier H.</p></section></div>'''
-    return head("Evidence") + "<body>" + '<div class="app">' + _side("results") + '<main class="main">' + body + TAIL + "</main></div>" + scripts("results")
+    return head("Evidence") + '<div class="app">' + _side("results") + '<main class="main" id="main" tabindex="-1">' + body + TAIL + "</main></div>" + scripts("results")
 
 
 def listing_incidents() -> str:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
-from ..ce1.codec import CE1Error, H, Value, decode_record, encode_record
+from ..ce1.codec import CE1Error, Value, decode_record, encode_record
 
 SCHEMA = "OVC1/contract"
 CLASSES = ("MSG", "HTTP", "FREAD", "FWRITE")

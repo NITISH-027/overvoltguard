@@ -6,7 +6,7 @@ import json
 import os
 import socket
 import ssl
-from typing import Callable, Dict, List, Optional, Protocol
+from typing import Callable, List, Optional, Protocol
 
 from ..ce1.codec import decode_record
 from . import ExecOrder, Executor, Result, not_executed, sha

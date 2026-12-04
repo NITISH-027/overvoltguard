@@ -13,7 +13,7 @@ from __future__ import annotations
 import time
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 REFUSE_CODES = ("ENC", "NFC", "CTRL", "LEN", "FIELD", "TYPE", "DUP",
                 "AMB", "UNREG", "SYN", "RESOURCE", "CLASS")

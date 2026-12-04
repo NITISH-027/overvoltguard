@@ -24,6 +24,11 @@ from ..service import client_call
 from .. import web
 from ..web import pages
 
+SECURITY_HEADERS = (
+    ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"), ("Referrer-Policy", "no-referrer"),
+    ("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+     "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"),
+)
 NAME_OK = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 
 
@@ -63,13 +68,17 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
         def jsend(self, obj, code=200):
             return self.send(code, json.dumps(obj).encode(), "application/json")
 
+        def security_headers(self):
+            for k, v in SECURITY_HEADERS:
+                self.send_header(k, v)
+
         def static(self, name: str):
             f = web.STATIC / name
             if "/" in name or not NAME_OK.match(name) or not f.is_file():
                 return self.send(404, b"not found", "text/plain")
             data = f.read_bytes()
             self.send_response(200); self.send_header("Content-Type", mimetypes.guess_type(name)[0] or "application/octet-stream")
-            self.send_header("Content-Length", str(len(data))); self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Length", str(len(data))); self.security_headers()
             self.send_header("Cache-Control", "no-cache"); self.end_headers(); self.wfile.write(data)
 
         def api_get(self, path: str):
@@ -138,7 +147,7 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
                     code, data = 500, b"refused: response contained a registered value"
                     break
             self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(data)))
-            self.send_header("X-Content-Type-Options", "nosniff"); self.send_header("Cache-Control", "no-store"); self.end_headers()
+            self.security_headers(); self.send_header("Cache-Control", "no-store"); self.end_headers()
             self.wfile.write(data)
 
         def do_GET(self):

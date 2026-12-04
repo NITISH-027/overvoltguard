@@ -1,12 +1,12 @@
 """MSG grammar (Phase 9, 1.3): canonical record OVC1/effect.msg."""
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import List
 
-from ..ce1.codec import CE1Error, H, Value
+from ..ce1.codec import H, Value
 from ..ce1.schema import Schema
 from .common import (
-    Budget, Config, Refuse, ascii_only, check_body_bytes,
+    Budget, Config, Refuse, check_body_bytes,
     check_destination_string, check_no_extra_fields, parse_domain,
 )
 

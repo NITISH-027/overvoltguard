@@ -30,7 +30,8 @@ AREAS = OrderedDict([
 
 
 def register_rows() -> List[Dict]:
-    return list(csv.DictReader(open(ROOT / "docs" / "registers" / "test-register.csv")))
+    with open(ROOT / "docs" / "registers" / "test-register.csv", newline="") as f:
+        return list(csv.DictReader(f))
 
 
 def register_stats() -> Dict:
@@ -67,7 +68,7 @@ def register_stats() -> Dict:
 def suite_result() -> Optional[Dict]:
     p = ROOT / "docs" / "registers" / "suite-result.json"
     try:
-        return json.load(open(p))
+        return json.loads(Path(p).read_text())
     except (OSError, ValueError):
         return None
 
@@ -88,8 +89,8 @@ def _verify(bundle_dir: str) -> Dict:
     from ..evidence.export import verify_bundle
     from ..g8.chain import KeyWindow
     keys = {k: KeyWindow(bytes.fromhex(v["pub"]), v["not_before"], v["not_after"])
-            for k, v in json.load(open(os.path.join(bundle_dir, "judge_keys.json"))).items()}
-    anchor = bytes.fromhex(open(os.path.join(bundle_dir, "anchor_pub.hex")).read().strip())
+            for k, v in json.loads(Path(bundle_dir, "judge_keys.json").read_text()).items()}
+    anchor = bytes.fromhex(Path(bundle_dir, "anchor_pub.hex").read_text().strip())
     vr = verify_bundle(bundle_dir, keys, anchor)
     return {"result": vr.result, "rederived": bool(vr.rederived), "chain": vr.chain_status, "steps": vr.steps,
             "differences": list(vr.differences or []),
@@ -99,7 +100,7 @@ def _verify(bundle_dir: str) -> Dict:
 def _decisions(bundle_dir: str) -> List[Dict]:
     from ..g8.chain import parse_record
     out = []
-    for h in json.load(open(os.path.join(bundle_dir, "chain.json"))):
+    for h in json.loads(Path(bundle_dir, "chain.json").read_text()):
         try:
             r = parse_record(bytes.fromhex(h))
         except Exception:
@@ -121,8 +122,8 @@ def demo_attack(bundle_root: str) -> Dict:
         os.makedirs(d)
         shutil.copytree(r.bundle_path, d, dirs_exist_ok=True)   # the verifier reads the bundle directory itself, flat, as the CLI does
         keys = {k: {"pub": v.pub.hex(), "not_before": v.not_before, "not_after": v.not_after} for k, v in h.keys_windows().items()}
-        json.dump(keys, open(os.path.join(d, "judge_keys.json"), "w"))
-        open(os.path.join(d, "anchor_pub.hex"), "w").write(h.anchor.public.hex())
+        Path(d, "judge_keys.json").write_text(json.dumps(keys))
+        Path(d, "anchor_pub.hex").write_text(h.anchor.public.hex())
         v = _verify(d)
         dec = _decisions(d)
         att = next((x for x in dec if x["proposal"] == "p-attack"), None)
@@ -143,10 +144,10 @@ def demo_tamper(bundle_root: str, name: str, safe) -> Dict:
     dst = os.path.join(bundle_root, t)
     shutil.copytree(src, dst)
     p = os.path.join(dst, "chain.json")
-    c = json.load(open(p))
+    c = json.loads(Path(p).read_text())
     i = min(3, len(c) - 1)
     c[i] = c[i][:-4] + ("0000" if c[i][-4:] != "0000" else "1111")
-    json.dump(c, open(p, "w"))
+    Path(p).write_text(json.dumps(c))
     return {"ok": True, "bundle": t, "changed": "4 characters in one chain record (record index %d)" % i, "verify": _verify(dst)}
 
 

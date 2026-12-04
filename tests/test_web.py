@@ -85,6 +85,21 @@ class T(unittest.TestCase):
         self.assertEqual(self.post("tamper", {"bundle": "../x"})[1]["ok"], False)                 # traversal refused
         self.assertEqual(self.post("nope")[0], 404)
 
+
+    def test_x_web_06_security_headers_and_accessibility(self):
+        for path in ("/", "/demo", "/dashboard", "/results", "/incidents", "/manage", "/static/app.css"):
+            c, b, h = get(self.u + path); self.assertEqual(c, 200, path)
+            self.assertIn("script-src 'self'", h["Content-Security-Policy"]); self.assertEqual(h["X-Frame-Options"], "DENY")
+            self.assertEqual(h["X-Content-Type-Options"], "nosniff")
+        for path in ("/", "/demo", "/dashboard", "/results"):
+            html = get(self.u + path)[1].decode()
+            self.assertIn('<html lang="en">', html); self.assertIn('class="skip" href="#main"', html); self.assertIn('id="main"', html)
+            self.assertNotRegex(html, r"<script(?![^>]*\bsrc=)", path)         # CSP forbids inline script: none exists
+            self.assertNotRegex(html, r"\son[a-z]+=", path)                   # and no inline event handlers
+            self.assertNotRegex(html, r"<img(?![^>]*\balt=)", path)           # every image has alt text
+        css = open(os.path.join(ROOT, "src/ovg/web/static/app.css")).read()
+        self.assertIn(":focus-visible", css); self.assertIn("prefers-reduced-motion", css)
+
     def test_x_web_05_zz_freeze_is_real(self):
         c, f = self.post("freeze"); self.assertTrue(f["ok"])
         self.assertTrue(json.loads(get(self.u + "/api/state")[1])["frozen"])

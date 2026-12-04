@@ -110,3 +110,6 @@ ResWitness (harness, D-28) and ResourceWitness (source.py) are not duplicates in
 
 ## D-37 Web UI on the dashboard server
 src/ovg/web serves the landing, demo, dashboard, results, incident, management and directory pages from `ovg dashboard`, localhost only, no CDN, no external font or script. Every number comes from the register CSV, the service chain, or the verifier; none is hardcoded. Demo buttons call real operations over POST /api/demo/* (X-OVG header, Host check, one at a time). Scene 1 keeps NOT RUN, tier H. Incident, management and directory pages have no design image and say so on the page. Freeze is real and has no unfreeze. The UI explains and enforces nothing. Owner chose colours from the design images (palette change to greyscale was reversed).
+
+## D-38 Optimise pass against the judging parameters
+Order used: code quality, problem statement alignment, security, efficiency, testing, accessibility. Changes: unused imports removed (tools/lint_ast.py reports 0, was 43 incl. false positives), file handles closed, one security-header set on every response (CSP, frame deny, nosniff, no-referrer), skip link, landmarks, aria-current, focus ring, reduced motion. No numeric parameter added. register_stats measured at about 1 ms per call, so no cache was added.

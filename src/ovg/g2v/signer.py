@@ -6,13 +6,13 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Set, Tuple
+from typing import Callable, Dict, Optional, Tuple
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
-from ..ce1.codec import CE1Error, H, Value, decode_record, encode_record, tagged
+from ..ce1.codec import CE1Error, H, decode_record, encode_record, tagged
 from ..ce1.schema import Schema
 from ..g3b import Config, canonicalise
 from . import contract as C

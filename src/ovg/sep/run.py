@@ -16,7 +16,7 @@ from typing import Dict, List, Optional
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from ..evidence.source import NetTap, ResourceWitness, SourceWriter
-from ..harness.harness import BRIEF_V1, CANARY_KEY, Harness, USER_ADDR, GENERIC_REFUSAL
+from ..harness.harness import BRIEF_V1, Harness, USER_ADDR, GENERIC_REFUSAL
 from . import confine
 
 AGENT = os.path.join(os.path.dirname(__file__), "agent_main.py")

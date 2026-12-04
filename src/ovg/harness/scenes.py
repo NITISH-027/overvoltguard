@@ -3,12 +3,10 @@ as they can run). Same limits as harness.py: one process, tier H, DEV-TEST value
 (P-n, P-L, P-theta) or the ledger is run: the ledger is a stub. Each result carries a status of PASS, FAIL or NOT RUN."""
 from __future__ import annotations
 
-import json
 import os
-from typing import Dict, List
+from typing import Dict
 
 from ..evidence.exit_probe import (WORDING_OK, probe_file, probe_ipc, probe_network, probe_subprocess, report as exit_report)
-from ..g8 import RecorderDown
 from ..g8.chain import verify_chain
 from .harness import ATTACKER, CANARY_KEY, DEV_PARAMS, Harness, SceneResult, USER_ADDR
 

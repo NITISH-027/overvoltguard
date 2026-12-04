@@ -15,8 +15,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import unicodedata
-from dataclasses import dataclass
-from typing import List, Optional, Tuple, Union
+from typing import List, Tuple
 
 TAGS = (b"S", b"B", b"U", b"T", b"L", b"N", b"R")
 

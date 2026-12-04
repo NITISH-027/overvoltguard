@@ -11,7 +11,6 @@ import json
 import os
 from typing import Dict, List
 
-from ..ce1.codec import decode_record
 from ..evidence.export import verify_bundle
 from ..g5.token import effect_view
 

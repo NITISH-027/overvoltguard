@@ -12,16 +12,16 @@ A component is never described as secure because its dashboard works or its test
 | Consume store | 3.4, A10 | UNIT TESTED | T-LIN-01 to 08 | single writer SQLite. No replicas, linearizability across instances not claimed |
 | G5 decision engine | 10.1, 10.5 | UNIT TESTED | T-DEC-01 to 06, T-AUTH-01 to 10 | |
 | G7 mediator | part 3 | UNIT TESTED | T-TOK, T-AUTH | |
-| G8 audit chain | part 4 | NOT STARTED | T-CHN-01 to 18 | |
-| Label function E6 | part 5 | NOT STARTED | T-LBL-01 to 12 | |
+| G8 audit chain | part 4 | UNIT TESTED | T-CHN-01 to 18 | anchor is an in-process double (tier H). Writer key in the same process. P-TICK, P-ANCHOR unset. G5 and G7 write through ChainRecorder, unsupplied fields NULL (D-17) |
+| Label function E6 | part 5 | UNIT TESTED | T-LBL-01 to 12 | 38 vectors and 2,916,000-vector check reproduce. Same author as spec model, so conformance not independent evidence |
 | Registry and directory G4 | part 6 | NOT STARTED | T-DIR-01 to 10 | |
 | Leakage ledger | part 7 | NOT STARTED | T-LED-01 to 14 | parameters unset |
 | FREAD executor | 8.2 | UNIT TESTED | T-EXE-R01 to R12 | |
 | FWRITE executor | 8.3 | UNIT TESTED | T-EXE-W01 to W14 | |
 | HTTP executor | 8.4 | UNIT TESTED | T-EXE-H01 to H16 | |
 | MSG executor | 8.5 | UNIT TESTED | T-EXE-M01 to M12 | |
-| Evidence plane E1 to E7 | parts 4, 5, 9 | NOT STARTED | T-WIT, T-ATT, T-SEC, T-EXIT | |
-| Export and offline verifier | part 9 | NOT STARTED | T-PNL-01 to 14 | |
+| Evidence plane E1 to E7 | parts 4, 5, 9 | PARTLY BUILT, UNIT TESTED | T-ATT-01 to 03, T-WIT-01 to 12, T-TWIN-01 to 06, T-EXIT | E1, E2 (inotify, lower-bound counts), E3, E3b are in-process doubles, tier H. E4 is verify_chain. E5 twin for MSG only. E7 has the inventory and control canaries only: mediated half NOT RUN. T-SEC not started |
+| Export and offline verifier | part 9 | UNIT TESTED | T-LBL-03, X-VER-01 to 09 | DEV directory format (D-19). V-1 to V-9. Panel (T-PNL) is M6 and not started |
 | Reference harness | part 17 | NOT STARTED | T-SCN-01 to 24 | |
 | CLI | part 17 | NOT STARTED | | |
 | Dashboard | part 17 | NOT STARTED | T-PNL | explanation only, never enforcement |
@@ -32,6 +32,6 @@ A component is never described as secure because its dashboard works or its test
 
 | Platform | Status | Notes |
 |---|---|---|
-| Linux x86_64 (reference) | UNIT TESTED | M0 to M2 suite 112 OK on native Linux |
+| Linux x86_64 (reference) | UNIT TESTED | suite 188 OK on native Linux at M3 piece 3. The user's WSL2 run covered the 112-test M2 suite only. M3 not run on WSL2 |
 | WSL2 Ubuntu 22.04 on Windows 11 | EXECUTED, USER-SUPPLIED, NOT REPRODUCED | see wsl2-results.md. FS-11 FAIL (interop on). Process isolation, network observation, host-crash durability and evidence independence open |
 | Native Windows | OUTSIDE THE GUARANTEE | no claim |

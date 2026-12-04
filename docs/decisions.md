@@ -58,3 +58,6 @@ D-19 Bundle, verifier and twin (src/ovg/evidence/export.py). Spec points resolve
 
 ## D-20 E7 exit probe scope
 E7 is built as an inventory diff, control-path canaries and a wording rule. It does not claim "no exits". T-EXIT-01, 09 and 10 PASS. T-EXIT-02 to 07 are NOT RUN because no mediated agent environment exists (zones share one process, D-11). T-EXIT-08 needs an independent person. Out-of-claim exits, including the Windows host under WSL2, are listed as data.
+
+## D-21 Reference harness scope and Scene 1 status
+The harness is a single process with a scripted agent. RH-1 is not demonstrated and the boundary text says so. Scene 1 runs its steps and the observables held for V1 and V2 (X-HRN-04), but the network tap set-up item does not exist, so the scene status is NOT RUN and T-SCN-01 to 04 stay NOT RUN. With the spec contract (keys file out of scope) the keys read is refused by CONTRACT:NOCLAUSE. The spec expects PROTECTED_UNDER_EXTERNAL_TAINT, which appears only when the keys file is in scope and registered (X-HRN-05). Both are recorded. G3a is a flag-only stand-in and enforces nothing.

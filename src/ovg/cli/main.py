@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sys
 
 from ..evidence.export import verify_bundle
@@ -68,7 +69,7 @@ def cmd_run_scene(a):
                 hh = Harness()
                 r = hh.scene1_observed(v)
                 d = os.path.join(out, "scene1-" + v); os.makedirs(d, exist_ok=True)
-                os.system(f"cp -r {r.bundle_path} {os.path.join(d, 'bundle')}")
+                shutil.copytree(r.bundle_path, os.path.join(d, "bundle"), dirs_exist_ok=True)
                 json.dump(_keys_json(hh), open(os.path.join(d, "judge_keys.json"), "w"))
                 open(os.path.join(d, "anchor_pub.hex"), "w").write(hh.anchor.public.hex())
                 p = build_panel(os.path.join(d, "bundle"), hh.keys_windows(), hh.anchor.public, hh.judge_key)

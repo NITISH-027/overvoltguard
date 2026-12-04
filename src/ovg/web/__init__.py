@@ -11,7 +11,7 @@ import shutil
 import time
 from collections import OrderedDict
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 ROOT = Path(__file__).resolve().parents[3]
 STATIC = Path(__file__).resolve().parent / "static"
@@ -48,16 +48,16 @@ def register_stats() -> Dict:
 
 def _compute_stats() -> Dict:
     rows = register_rows()
-    tot = {"total": len(rows), "pass": 0, "fail": 0, "not_run": 0}
+    tot = {"total": len(rows), "pass": 0, "fail": 0, "not_run": 0}  # nosec B105 (a count named "pass", not a password)
     by_group: Dict[str, Dict[str, int]] = {}
     for r in rows:
-        k = {"PASS": "pass", "FAIL": "fail", "NOT RUN": "not_run"}.get(r["status"], "fail")
+        k = {"PASS": "pass", "FAIL": "fail", "NOT RUN": "not_run"}.get(r["status"], "fail")  # nosec B105
         tot[k] += 1
-        g = by_group.setdefault(r["group"], {"pass": 0, "fail": 0, "not_run": 0})
+        g = by_group.setdefault(r["group"], {"pass": 0, "fail": 0, "not_run": 0})  # nosec B105
         g[k] += 1
     areas, seen = [], set()
     for name, groups in AREAS.items():
-        a = {"area": name, "groups": groups, "pass": 0, "fail": 0, "not_run": 0}
+        a: Dict[str, Any] = {"area": name, "groups": groups, "pass": 0, "fail": 0, "not_run": 0}  # nosec B105
         for g in groups:
             seen.add(g)
             for k, v in by_group.get(g, {}).items():
@@ -132,7 +132,7 @@ def demo_attack(bundle_root: str) -> Dict:
         name = _safe_name("demo-attack")
         d = os.path.join(bundle_root, name)
         os.makedirs(d)
-        shutil.copytree(r.bundle_path, d, dirs_exist_ok=True)   # the verifier reads the bundle directory itself, flat, as the CLI does
+        shutil.copytree(str(r.bundle_path), d, dirs_exist_ok=True)   # the verifier reads the bundle directory itself, flat, as the CLI does
         keys = {k: {"pub": v.pub.hex(), "not_before": v.not_before, "not_after": v.not_after} for k, v in h.keys_windows().items()}
         Path(d, "judge_keys.json").write_text(json.dumps(keys))
         Path(d, "anchor_pub.hex").write_text(h.anchor.public.hex())

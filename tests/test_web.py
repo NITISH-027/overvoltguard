@@ -135,6 +135,25 @@ class T(unittest.TestCase):
         finally:
             srv.shutdown()
 
+    def test_x_web_12_third_party_findings_stay_fixed(self):
+        """Found by outside tools on the live site: HEAD gave 501, /favicon.ico gave 404 (Lighthouse console error), no meta description,
+        h1 to h3/h5 heading jumps (W3C validator), the cta image was stretched, HTML was no-store (back/forward cache)."""
+        import re as _re
+        req = urllib.request.Request(self.u + "/", method="HEAD"); r = urllib.request.urlopen(req, timeout=30)
+        self.assertEqual((r.status, r.read()), (200, b""))
+        self.assertIn("Content-Security-Policy", r.headers)
+        self.assertEqual(get(self.u + "/favicon.ico")[0], 204); self.assertEqual(get(self.u + "/static/icon.svg")[0], 200)
+        for p in ("/", "/dashboard", "/demo", "/results", "/incidents", "/manage", "/task"):
+            c, b, hd = get(self.u + p); h = b.decode()
+            self.assertIn('lang=', h[:60], p); self.assertIn("viewport", h, p)
+            self.assertEqual(hd.get("Cache-Control"), "no-cache", p)
+            level = 0
+            for m in _re.finditer(r"<h([1-6])[ >]", h):
+                n = int(m.group(1)); self.assertLessEqual(n, level + 1, p + ": heading level jumps to h%d" % n); level = n
+        self.assertIn('name="description"', get(self.u + "/")[1].decode())
+        self.assertIn("height:auto", open(os.path.join(ROOT, "src/ovg/web/static/app.css")).read().split(".cta img{")[1].split("}")[0])
+        self.assertEqual(get(self.u + "/api/demo/scan", b'{"text":"x"}', {"Content-Type": "application/json", "X-OVG": "1"})[2].get("Cache-Control"), "no-store")
+
     def test_x_web_07_responsive_and_footer(self):
         css = open(os.path.join(ROOT, "src/ovg/web/static/app.css")).read()
         self.assertIn("@media (max-width:1100px)", css); self.assertIn("@media (max-width:700px)", css)

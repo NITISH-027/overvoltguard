@@ -174,8 +174,9 @@ class Ledger:
             index[k] = []
         for i in range(0, len(todo), 500):               # stays under SQLite's 999 bound-variable limit
             chunk = todo[i:i + 500]
+            # only "?" placeholders are joined into the text; the values are bound, never formatted in
             q = ("SELECT i.kd, i.rid, i.pos FROM idx i JOIN entry e ON e.rid=i.rid WHERE e.active=1 AND i.kd IN (%s)"
-                 % ",".join("?" * len(chunk)))
+                 % ",".join("?" * len(chunk)))  # nosec B608
             for kd, rid, pos in self.db.execute(q, chunk):
                 index[kd].append((rid, pos))
 

@@ -391,3 +391,4 @@ X-WEB-10,X-WEB,PASS,2026-12-05,tests/test_quality.py,"Accessibility computed fro
 X-WEB-11,X-WEB,PASS,2026-12-05,tests/test_web.py,"Write endpoints answer 429 after the limit (DEV-DEFAULT 60 per minute in production, 3 in this test), pages are not limited, no stack trace in the body. Non-appendix ID"
 X-DOC-01,X-DOC,PASS,2026-12-05,tests/test_quality.py,"Every register ID quoted in docs/ALIGNMENT.md exists in the register and X-CLS-12 is still NOT RUN. Non-appendix ID"
 X-DOC-02,X-DOC,PASS,2026-12-05,tests/test_quality.py,"README counts equal the register counts, and SECURITY.md, CONTRIBUTING.md, docs/PROBLEM_ANALYSIS.md, requirements.lock and .env.example exist. Non-appendix ID"
+X-WEB-12,X-WEB,PASS,2026-12-05,tests/test_web.py,"Regression for findings from outside tools run on the live site: HEAD 200 without body, favicon, meta description, heading order, no-cache on pages, no-store on POST answers. Non-appendix ID"

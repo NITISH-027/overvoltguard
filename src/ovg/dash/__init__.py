@@ -46,7 +46,7 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
     never = [x.encode() for x in (never_show or []) if x]
 
     def page(title: str, body: str) -> bytes:
-        return ("<!doctype html><meta charset=utf-8><title>" + html.escape(title) + "</title><link rel=stylesheet href=/static/app.css><body style='padding:24px 32px;max-width:900px'>"
+        return ("<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>" + html.escape(title) + "</title><link rel=stylesheet href=/static/app.css><body style='padding:24px 32px;max-width:900px'>"
                 "<nav aria-label='Main'><a href='/'>home</a> | <a href='/task'>task</a> | <a href='/incidents'>incidents</a> | <a href='/manage'>management</a></nav>"
                 "<main id=main><h1>" + html.escape(title) + "</h1><p><i>Explanation only. This page enforces nothing and can change no decision.</i></p>" + body + "</main>").encode()
 
@@ -57,12 +57,12 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
     limiter = RateLimiter(*rate)
     mimetypes.add_type("image/webp", ".webp")
     big = threading.Lock()
-    srv_port = []
+    srv_port: List[int] = []
 
     def safe(n: str) -> bool:
         return bool(NAME_OK.match(n or "")) and n in bundles()
 
-    def state():
+    def svc_status():
         try:
             return client_call(sock, "status", {})
         except OSError:
@@ -75,6 +75,12 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
         def host_ok(self) -> bool:
             h = (self.headers.get("Host") or "").lower()
             return h in ("127.0.0.1:%d" % srv_port[0], "localhost:%d" % srv_port[0]) or h in [x.lower() for x in (extra_hosts or [])]
+
+        head_only = False
+
+        def body(self, data: bytes):
+            if not self.head_only:
+                self.wfile.write(data)
 
         def jsend(self, obj, code=200):
             return self.send(code, json.dumps(obj).encode(), "application/json")
@@ -106,12 +112,12 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
             for k, v in extra:
                 self.send_header(k, v)
             self.send_header("ETag", etag)
-            self.send_header("Cache-Control", "public, max-age=3600" if ctype == "image/webp" else "no-cache")   # css and js revalidate by ETag
-            self.end_headers(); self.wfile.write(data)
+            self.send_header("Cache-Control", "public, max-age=86400" if ctype == "image/webp" else "no-cache")   # css and js revalidate by ETag
+            self.end_headers(); self.body(data)
 
         def api_get(self, path: str):
             if path == "/api/state":
-                st = state()
+                st = svc_status()
                 return self.jsend({"ok": False} if st is None else {k: st[k] for k in ("ok", "frozen", "pending", "chain_records", "ledger_params")})
             if path == "/api/stats":
                 return self.jsend(web.register_stats())
@@ -180,8 +186,10 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
             self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(data)))
             for k, v in extra:
                 self.send_header(k, v)
-            self.security_headers(); self.send_header("Cache-Control", "no-store"); self.end_headers()
-            self.wfile.write(data)
+            self.security_headers()
+            # reads revalidate (keeps back/forward cache usable); answers to POST are never stored
+            self.send_header("Cache-Control", "no-cache" if self.command in ("GET", "HEAD") else "no-store")
+            self.end_headers(); self.body(data)
 
         def do_GET(self):
             u = urlparse(self.path)
@@ -191,6 +199,8 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
                 return self.static(u.path[8:])
             if u.path.startswith("/api/"):
                 return self.api_get(u.path)
+            if u.path == "/favicon.ico":
+                return self.send(204, b"", "image/x-icon")
             if u.path == "/":
                 return self.send(200, pages.landing().encode())
             if u.path == "/dashboard":
@@ -200,7 +210,7 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
             if u.path == "/results":
                 return self.send(200, pages.results().encode())
             if u.path == "/directory":
-                st = state()
+                st = svc_status()
                 return self.send(200, pages.directory((st or {}).get("principals", {})).encode())
             if u.path == "/task":
                 return self.send(200, page("Task", "<h2>New task</h2><form method=post action=/task/preview>"
@@ -225,12 +235,17 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
                 except Exception as e:
                     return self.send(200, pages.incident(b, "NOT RE-DERIVED", False, "<p>The verifier could not run on this bundle (" + html.escape(type(e).__name__) + "). No result is shown.</p>", False).encode())
             if u.path == "/manage":
-                st = state()
+                st = svc_status()
                 if st is None:
                     return self.send(200, page("Management", "<h2>Management</h2><p>service not reachable</p><p>This page enforces nothing.</p>"))
                 st = dict(st); st["unset"] = web.parameters()["unset"]
                 return self.send(200, pages.manage(st).encode())
             return self.send(404, page("Not found", "<p>not found</p>"))
+
+        def do_HEAD(self):
+            """Same headers as GET, no body (monitors and link checkers use HEAD)."""
+            self.head_only = True
+            self.do_GET()
 
         def do_POST(self):
             u = urlparse(self.path)

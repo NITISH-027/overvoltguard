@@ -19,7 +19,7 @@ from typing import Dict
 from ..sep import confine
 
 CELL = os.path.join(os.path.dirname(__file__), "cell_main.py")
-TOKEN = "OVG_CC7_CANARY_TOKEN"
+TOKEN = "OVG_CC7_CANARY_TOKEN"  # nosec B105 (a test canary, not a credential)
 
 
 def _send(s, o):

@@ -49,9 +49,13 @@ class TestCli(unittest.TestCase):
         rc, out = run("inspect-incident", "--bundle", os.path.join(self.d, "bundle"))
         self.assertEqual(rc, 0); self.assertIn("p-read decision=REFUSE", out); self.assertIn("p-attack decision=REFUSE", out)
 
-    def test_cli_07_unbuilt_commands_say_so(self):
-        for c in ("register-resource", "register-principal", "submit-task", "export-evidence", "freeze", "propose-change"):
-            rc, out = run(c); self.assertEqual(rc, 2); self.assertIn("NOT BUILT", out)
+    def test_cli_07_service_ops_need_the_service(self):
+        # D-30: these six used to exit 2 "NOT BUILT". They are now clients of the guard service. With no service running they
+        # still exit 2 and say so, and they make no decision themselves.
+        args = {"register-resource": ["--path", "x"], "register-principal": ["--address", "a@b.c"], "submit-task": ["--target", "MSG:a@b.c"],
+                "export-evidence": ["--out", "o"], "freeze": [], "propose-change": ["--kind", "k"]}
+        for c, a in args.items():
+            rc, out = run(c, "--state", "/nonexistent-ovg-state", *a); self.assertEqual(rc, 2); self.assertIn("service not reachable", out)
 
     def test_cli_08_parameters_marked_dev(self):
         rc, out = run("show-parameters"); self.assertIn("DEV-TEST", out); self.assertIn("UNSET", out); self.assertIn("P-theta", out)

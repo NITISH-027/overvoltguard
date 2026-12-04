@@ -53,8 +53,9 @@ class Decision:
 class G5:
     def __init__(self, key: Ed25519PrivateKey, key_id: str, recorder: Recorder, cfg, root_public: bytes, rev,
                  registry_match: Callable[[str, str], Dict], now: Callable[[], int],
-                 p_tok_ttl: Optional[int], p_skew: Optional[int], ledger=None, rid_of=None, g6=None):
+                 p_tok_ttl: Optional[int], p_skew: Optional[int], ledger=None, rid_of=None, g6=None, frozen=None):
         self.g6 = g6
+        self.frozen = frozen
         self.key, self.key_id, self.rec, self.cfg = key, key_id, recorder, cfg
         self.root_public, self.rev = root_public, rev
         self.registry_match, self.now = registry_match, now
@@ -81,6 +82,8 @@ class G5:
                first_seq_for_session: Optional[int] = None, tool_id: Optional[str] = None,
                read_manifest: Optional[Callable[[], bytes]] = None) -> Decision:
         rules: List[str] = []
+        if self.frozen is not None and self.frozen():
+            return self._refuse(proposal_id, "FROZEN", ["freeze"])      # freeze switch: no new effect (T-MGT-09)
         try:
             # 1 and 2: G3b is the only parser. A REFUSE is final.
             rules.append("canonical")

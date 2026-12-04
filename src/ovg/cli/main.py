@@ -1,7 +1,8 @@
 """OverVolt Guard CLI (part 17.2). Behaviour in this build:
 
 BUILT: show-parameters, run-scene (1, 2, 6), verify-bundle, inspect-incident.
-NOT BUILT (exit 2, says why): register-resource, register-principal, submit-task, export-evidence, freeze, propose-change.
+BUILT in the service (D-30): guard-init, guard-serve, register-resource, register-principal, submit-task, export-evidence, freeze,
+propose-change, status. These are clients of a separate service process that holds the keys. The CLI holds no key.
 Honest limits:
  - The spec says "the CLI holds no signing key" and "every operation writes a chain record". This CLI does NOT meet that.
    run-scene runs the harness inside this process, so the process holds the DEV signing keys while it runs, and only the
@@ -120,6 +121,49 @@ def cmd_inspect(a):
     return 0
 
 
+def cmd_guard_init(a):
+    from ..service import init_state
+    init_state(a.state, a.dev_test_ledger)
+    print("state initialised in", a.state, "(DEV keys, same Unix user)." + (" Ledger parameters are DEV-TEST values." if a.dev_test_ledger else " Ledger parameters are UNSET: registering a secret value will be refused."))
+    return 0
+
+
+def cmd_guard_serve(a):
+    from ..service import GuardService
+    g = GuardService(a.state)
+    path = os.path.join(a.state, "guard.sock")
+    print("serving on", path, flush=True)
+    g.serve(path)
+    return 0
+
+
+def cmd_op(a, name):
+    from ..service import client_call
+    sock = os.path.join(a.state, "guard.sock")
+    args = {}
+    if name == "register-resource":
+        if a.path:
+            args = {"kind": "path", "path": os.path.abspath(a.path)}
+        elif a.secret_file and a.rid:
+            args = {"kind": "secret", "value_file": os.path.abspath(a.secret_file), "rid": a.rid}
+        else:
+            print("use --path FILE, or --secret-file FILE with --rid ID"); return 2
+    elif name == "register-principal":
+        args = {"address": a.address, "label": a.label}
+    elif name == "submit-task":
+        args = {"targets": a.target}
+    elif name == "export-evidence":
+        args = {"out": os.path.abspath(a.out)}
+    elif name == "propose-change":
+        args = {"kind": a.kind}
+    try:
+        r = client_call(sock, name, args)
+    except OSError as e:
+        print("service not reachable:", e); return 2
+    print(json.dumps(r, indent=1, sort_keys=True))
+    return 0 if r.get("ok") else 3
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="ovg", description="OverVolt Guard reference harness CLI (see module docstring for limits)")
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -129,9 +173,19 @@ def main(argv=None) -> int:
     v = sp.add_parser("verify-bundle"); v.add_argument("--bundle", required=True); v.add_argument("--keys", required=True)
     v.add_argument("--anchor-pub", required=True); v.add_argument("--panel"); v.set_defaults(f=cmd_verify)
     i = sp.add_parser("inspect-incident"); i.add_argument("--bundle", required=True); i.set_defaults(f=cmd_inspect)
-    for n, why in NOT_BUILT.items():
-        q = sp.add_parser(n); q.add_argument("rest", nargs="*")
-        q.set_defaults(f=(lambda a, n=n, why=why: (print(f"NOT BUILT: {n}: {why}"), 2)[1]))
+    gi = sp.add_parser("guard-init"); gi.add_argument("--state", required=True); gi.add_argument("--dev-test-ledger", action="store_true")
+    gi.set_defaults(f=cmd_guard_init)
+    gs = sp.add_parser("guard-serve"); gs.add_argument("--state", required=True); gs.set_defaults(f=cmd_guard_serve)
+    def op(name, build):
+        q = sp.add_parser(name); q.add_argument("--state", required=True); build(q)
+        q.set_defaults(f=lambda a, name=name: cmd_op(a, name)); return q
+    op("register-resource", lambda q: (q.add_argument("--path"), q.add_argument("--secret-file"), q.add_argument("--rid")))
+    op("register-principal", lambda q: (q.add_argument("--address", required=True), q.add_argument("--label", default="")))
+    op("submit-task", lambda q: q.add_argument("--target", action="append", required=True, help="CLASS:target, e.g. MSG:user@example.com"))
+    op("export-evidence", lambda q: q.add_argument("--out", required=True))
+    op("freeze", lambda q: None)
+    op("propose-change", lambda q: q.add_argument("--kind", required=True))
+    op("status", lambda q: None)
     a = ap.parse_args(argv)
     return a.f(a)
 

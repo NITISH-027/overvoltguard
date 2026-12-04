@@ -61,3 +61,6 @@ E7 is built as an inventory diff, control-path canaries and a wording rule. It d
 
 ## D-21 Reference harness scope and Scene 1 status
 The harness is a single process with a scripted agent. RH-1 is not demonstrated and the boundary text says so. Scene 1 runs its steps and the observables held for V1 and V2 (X-HRN-04), but the network tap set-up item does not exist, so the scene status is NOT RUN and T-SCN-01 to 04 stay NOT RUN. With the spec contract (keys file out of scope) the keys read is refused by CONTRACT:NOCLAUSE. The spec expects PROTECTED_UNDER_EXTERNAL_TAINT, which appears only when the keys file is in scope and registered (X-HRN-05). Both are recorded. G3a is a flag-only stand-in and enforces nothing.
+
+## D-22 ChainDown now is a RecorderDown (bug found by Scene 6 step 4)
+G5 and G7 were written against the M2 stub and catch RecorderDown. The real chain raised ChainDown, a different class, so with the recorder stopped decide() raised an unhandled exception instead of returning NO_DURABLE_DECISION. No token was ever issued (it failed closed), but it was a crash path, not a clean refusal. Fix: ChainDown subclasses RecorderDown. Test X-SC6-05. The earlier T-CHN tests still pass.

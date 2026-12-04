@@ -20,9 +20,10 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from ..ce1.codec import CE1Error, H, decode_record, encode_record
+from . import RecorderDown
 
 
-class ChainDown(Exception):
+class ChainDown(RecorderDown):
     """No durable acknowledgement is possible. Callers must treat the record as not written (W-4)."""
 
 

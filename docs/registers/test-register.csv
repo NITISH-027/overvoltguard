@@ -287,3 +287,27 @@ X-SEP-05,X-SEP,PASS,2026-12-04,tests/test_sep.py,"agent source holds no guard co
 X-SEP-06,X-SEP,PASS,2026-12-04,tests/test_sep.py,"exit report says 'no listed exit failed' when true, and fails for the unconfined agent (non-appendix ID)"
 X-SEP-07,X-SEP,PASS,2026-12-04,tests/test_sep.py,"taint is set by the guard, the agent has no field for it (non-appendix ID)"
 X-SEP-08,X-SEP,PASS,2026-12-04,tests/test_sep.py,"fail closed: no agent starts if confinement is unavailable (non-appendix ID)"
+T-LED-01,T-LED,NOT RUN,,,E-L1 needs the sweep experiment and owner choice of P-n (O-1)
+T-LED-02,T-LED,NOT RUN,,,E-L2 needs the experiment and the owner leak criterion
+T-LED-03,T-LED,NOT RUN,,,E-L3 needs the experiment and owner criterion
+T-LED-04,T-LED,NOT RUN,,,E-L4 experiment not run; X-LED-04 shows the below-n limit only
+T-LED-05,T-LED,NOT RUN,,,"no non-atomic control built yet, so no race comparison"
+T-LED-06,T-LED,NOT RUN,,,E-L6 experiment and owner choice of P-MINREG not done
+T-LED-07,T-LED,NOT RUN,,,held-out encodings need a second person
+T-LED-08,T-LED,NOT RUN,,,needs corpora and owner criterion Phi
+T-LED-09,T-LED,PASS,2026-12-04,tests/test_ledger.py,"8 parallel senders, coverage bound holds. Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."
+T-LED-10,T-LED,PASS,2026-12-04,tests/test_ledger.py,"refusal adds no coverage; NOT_EXECUTED returns, UNKNOWN charges. Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."
+T-LED-11,T-LED,NOT RUN,,,alert and rate cap mechanism tested (X-LED-07); the generic-reason-to-agent check and owner values are not done
+T-LED-12,T-LED,NOT RUN,,,retirement admin-only tested (T-LED-13 test); the P-ROT overlap window is not built
+T-LED-13,T-LED,PASS,2026-12-04,tests/test_ledger.py,"agent-path reset and retire refused, admin path works. Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."
+T-LED-14,T-LED,NOT RUN,,,"depth boundary tested at DEV-TEST depth (X-LED-06); P-DEPTH is unset, so the appendix test is not run"
+X-LED-01,X-LED,PASS,2026-12-04,tests/test_ledger.py,"unset params fail closed (non-appendix ID). Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."
+X-LED-02,X-LED,PASS,2026-12-04,tests/test_ledger.py,"contiguous refused, benign control (non-appendix ID). Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."
+X-LED-03,X-LED,PASS,2026-12-04,tests/test_ledger.py,"coverage over theta (non-appendix ID). Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."
+X-LED-04,X-LED,PASS,2026-12-04,tests/test_ledger.py,"below n unmatched, n matched control (non-appendix ID). Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."
+X-LED-05,X-LED,PASS,2026-12-04,tests/test_ledger.py,"encodings (non-appendix ID). Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."
+X-LED-06,X-LED,PASS,2026-12-04,tests/test_ledger.py,"depth boundary (non-appendix ID). Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."
+X-LED-07,X-LED,PASS,2026-12-04,tests/test_ledger.py,"alert and rate cap (non-appendix ID). Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."
+X-LED-08,X-LED,PASS,2026-12-04,tests/test_ledger.py,"no plaintext at rest, control file (non-appendix ID). Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."
+X-LED-09,X-LED,PASS,2026-12-04,tests/test_ledger.py,"below MINREG refused (non-appendix ID). Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."
+X-LED-10,X-LED,PASS,2026-12-04,tests/test_ledger.py,"wired through real G5 and G7, settle and release (non-appendix ID). Mechanism only, DEV-TEST parameter values set in the test file, not chosen parameters (P-n, P-L, P-theta stay unset)."

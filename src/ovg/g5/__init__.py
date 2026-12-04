@@ -21,8 +21,27 @@ class RegistryError(Exception):
 class NullLedger:
     """STUB. The leakage ledger is not built (parameters unset). It never reserves and returns no ticket.
     Because of this, content_rule "no_registered" is NOT enforced in M2. See docs/decisions.md D-9."""
-    def reserve(self, view: Dict) -> Optional[bytes]:
+    def reserve(self, view: Dict, payloads=(), session: str = "", ticket_id: str = "") -> Tuple[Optional[bytes], Optional[str]]:
+        return None, None
+
+    def settle(self, ticket_id, state):
         return None
+
+
+def payload_texts(canon: bytes) -> List[bytes]:
+    """The outbound content G5 hands to the ledger: MSG subject and body, FWRITE content, HTTP path and body."""
+    from ..ce1.codec import decode_record
+    from .token import effect_view
+    v = effect_view(canon)
+    r = [x[1] for x in decode_record(canon)[1:]]
+    def b(x): return x if isinstance(x, (bytes, bytearray)) else str(x).encode()
+    if v["class"] == "MSG":
+        return [b(r[2]), b(r[3])]
+    if v["class"] == "FWRITE":
+        return [b(r[3])]
+    if v["class"] == "HTTP":
+        return [b(r[4]), b(r[7])]
+    return []
 
 
 class Decision:
@@ -45,6 +64,10 @@ class G5:
         self.early_release_bug = False  # seeded fault for T-DEC-05 only
 
     def _refuse(self, proposal_id, reason, rules, **extra) -> Decision:
+        rel = getattr(self, "_held", None)
+        if rel is not None:
+            self._held = None
+            self.ledger.settle(rel, "RELEASED")      # a refusal after reservation returns the positions
         try:
             seq = self.rec.append({"type": "DECISION", "decision": "REFUSED", "proposal_id": proposal_id,
                                    "reason": reason, "rules": rules, **extra})
@@ -94,8 +117,13 @@ class G5:
             except Exception:
                 return self._refuse(proposal_id, "CONTRACT:ERR", rules)
             # 7: ledger
-            rules.append("ledger:stub")
-            ticket = self.ledger.reserve(view)
+            rules.append("ledger:" + ("stub" if isinstance(self.ledger, NullLedger) else "real"))
+            tid_hex = os.urandom(16).hex()
+            ticket, lreason = self.ledger.reserve(view, payload_texts(canon), session_id, tid_hex)
+            if lreason:
+                return self._refuse(proposal_id, lreason, rules)
+            self._held = ticket if ticket is not None else None
+            ticket = ticket.encode() if isinstance(ticket, str) else ticket
             # 8: content rules (each one must be listed)
             rules.append("content:registered_read_needs_listing")
             if view["class"] in ("FREAD", "FWRITE") and reg.get("registered") and not reg.get("listed"):
@@ -127,6 +155,7 @@ class G5:
                                         "rules": rules, "contract_hash": h})
             except RecorderDown:
                 return Decision(False, "NO_DURABLE_DECISION", rules)  # fail closed, nothing released
+            self._held = None
             tok["decision_seq"] = dseq
             token = sign_token(self.key, tok)
             self._seq[session_id] = seq_no

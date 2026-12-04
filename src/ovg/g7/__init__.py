@@ -25,10 +25,16 @@ class Outcome:
 class G7:
     def __init__(self, g5_public: bytes, g2v_root_public: bytes, store: ConsumeStore, recorder: Recorder,
                  executors: Dict[str, Executor], now: Callable[[], int], p_skew: Optional[int],
-                 mediator_id: str = "g7-dev", rid_of=None):
+                 mediator_id: str = "g7-dev", rid_of=None, ledger=None):
+        self.ledger = ledger
         self.g5_pub, self.root_pub, self.store, self.rec = g5_public, g2v_root_public, store, recorder
         self.executors, self.now, self.skew, self.mid, self.rid_of = executors, now, p_skew, mediator_id, rid_of
         self.fault: Optional[Callable[[str], None]] = None
+
+    def _settle(self, t, state):
+        tk = t.get("ledger_ticket")
+        if self.ledger is not None and tk is not None:
+            self.ledger.settle(tk.decode() if isinstance(tk, bytes) else tk, state)
 
     def _f(self, name):
         if self.fault:
@@ -133,6 +139,7 @@ class G7:
         except Exception:
             return Outcome("UNKNOWN", "OUTCOME_NOT_RECORDED", res, state="BOUNDARY")
         self.store.transition(tid, final, res.code)
+        self._settle(t, final)
         return Outcome("EXECUTED" if final == "COMMITTED" else final, res.code, res, final)
 
     def reconcile(self, token_id: bytes, probe: Callable[[], Dict]) -> str:

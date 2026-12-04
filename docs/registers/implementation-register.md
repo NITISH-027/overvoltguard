@@ -15,7 +15,7 @@ A component is never described as secure because its dashboard works or its test
 | G8 audit chain | part 4 | UNIT TESTED | T-CHN-01 to 18 | anchor is an in-process double (tier H). Writer key in the same process. P-TICK, P-ANCHOR unset. G5 and G7 write through ChainRecorder, unsupplied fields NULL (D-17) |
 | Label function E6 | part 5 | UNIT TESTED | T-LBL-01 to 12 | 38 vectors and 2,916,000-vector check reproduce. Same author as spec model, so conformance not independent evidence |
 | Registry and directory G4 | part 6 | NOT STARTED | T-DIR-01 to 10 | |
-| Leakage ledger | part 7 | NOT STARTED | T-LED-01 to 14 | parameters unset |
+| Leakage ledger | part 7 | BUILT, mechanism only, wired in G5 and G7 | T-LED-09, 10, 13 PASS at DEV-TEST values; others NOT RUN | parameters unset; no E-L1 to E-L8 results; no real G4 registry yet |
 | FREAD executor | 8.2 | UNIT TESTED | T-EXE-R01 to R12 | |
 | FWRITE executor | 8.3 | UNIT TESTED | T-EXE-W01 to W14 | |
 | HTTP executor | 8.4 | UNIT TESTED | T-EXE-H01 to H16 | |

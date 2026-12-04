@@ -39,3 +39,4 @@ A component is never described as secure because its dashboard works or its test
 | Native Windows | OUTSIDE THE GUARANTEE | no claim |
 | Dashboard server | part 17.3 | BUILT, UNIT TESTED (D-31) | X-DSH-01 to 06 | localhost only, no login, no TLS, judge keys from files beside the bundle (not independent), no browser review, no action buttons (admin path not built) |
 | Containment cell G11 (CC7) | 10.2, 14.4 | BUILT, three tests PASS in the build sandbox only (D-32) | T-CC7-01 to 03, X-CC7-04 | tier H, same kernel and user. Scene 3b NOT RUN: no off-host boundary egress log, so no CONTAINED claim from a real bundle |
+| G4 directory | 6.4, 6.5 | PARTLY BUILT (D-33) | T-DIR-02, 04, 06 to 09 PASS; 01, 03, 05, 10 NOT RUN | LK-3 only. No LK-1, LK-2, staleness value, corpus. Not wired into G2v or G5. No admin path |

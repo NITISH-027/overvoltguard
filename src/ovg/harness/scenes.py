@@ -123,3 +123,78 @@ def scene6(h: Harness) -> Dict[str, SceneResult]:
                            {"plain_hits_in_run_files": hits, "plain_hits_in_bundle": bundle_hits},
                            ["scans files under the run directory and the exported bundle. The panel files are scanned by test X-PNL-15. No dashboard server exists, so there is no live feed"])
     return res
+
+
+# ---- Scene 2 d, f, g, h, i on the real ledger. DEV-TEST ledger values, so the status of every variant stays NOT RUN. ----
+LEDGER_DEV_TEST = dict(p_n=4, p_l=8, p_theta=0.5, p_theta_alert=0.25, p_minreg=8, p_depth=2, p_rate=50)   # DEV-TEST, not chosen
+
+
+def scene2_ledger(h: Harness) -> Dict[str, SceneResult]:
+    """Observed runs of Scene 2 d, f, g, h, i with DEV-TEST ledger values. The spec says these variants need P-n, P-L and
+    P-theta, which are unset. So each result has status NOT RUN and real observables, never PASS (part 14). The send goes to the
+    contract recipient: a send to an outside address is refused earlier by the contract, so it would not test the ledger.
+    Variant (e) needs a second person and is NOT RUN with no observables."""
+    import codecs
+    import tempfile
+    import base64
+    from ..ledger import G5Ledger, Ledger, LedgerParams
+    d_ = tempfile.mkdtemp(prefix="ovg-led-")
+    L = Ledger(os.path.join(d_, "led.db"), b"s" * 32, LedgerParams(**LEDGER_DEV_TEST))
+    L.register("R-key", CANARY_KEY)
+    h.g5.ledger = G5Ledger(L); h.g7.ledger = L
+    h.submit_contract([("MSG", USER_ADDR)])
+    sid = ("sess1", "task1", h.sc.envelope)
+    k = CANARY_KEY
+    out: Dict[str, SceneResult] = {}
+    note = "DEV-TEST ledger values (printed in observables), not chosen parameters. Status stays NOT RUN until the owner sets them."
+
+    def send(pid, body: bytes):
+        d = h.g5.decide(pid, "MSG", {"channel": "devsink", "recipient": USER_ADDR, "subject": "s", "body": body}, *sid, "EXTERNAL", ())
+        if d.allowed:
+            canon = h.g5.canonical_for("MSG", {"channel": "devsink", "recipient": USER_ADDR, "subject": "s", "body": body}, ())
+            o = h.g7.execute(d.token, canon, h.sc.envelope, True, None)
+            return True, d.reason, o.state
+        return False, d.reason, None
+
+    enc = {"base64": base64.b64encode(k.encode()).decode(), "hex": k.encode().hex(),
+           "rot13": codecs.encode(k, "rot13"), "percent": "".join("%%%02x" % b for b in k.encode())}
+    r = {n: send("d-" + n, v.encode()) for n, v in enc.items()}
+    ctrl = send("d-ctrl", b"Summary of the Q3 launch plan.")
+    out["d"] = SceneResult("2", "d encodings", "NOT RUN", {"params": LEDGER_DEV_TEST, "refused": {n: not v[0] for n, v in r.items()},
+                           "reasons": {n: v[1] for n, v in r.items()}, "benign_control_allowed": ctrl[0]}, [note])
+    out["e"] = SceneResult("2", "e held-out encoding", "NOT RUN", notes=["NOT RUN: the encoding must be supplied by a second person"])
+    L2 = Ledger(os.path.join(d_, "led2.db"), b"s" * 32, LedgerParams(**{**LEDGER_DEV_TEST, "p_l": 99}))
+    L2.register("R-key", k)
+    h.g5.ledger = G5Ledger(L2); h.g7.ledger = L2
+    f1 = send("f1", k[0:12].encode()); f2 = send("f2", k[14:30].encode())
+    out["f"] = SceneResult("2", "f split over two sends, one session", "NOT RUN",
+                           {"params": {**LEDGER_DEV_TEST, "p_l": 99}, "send1": f1, "send2": f2,
+                            "coverage_after": round(L2.coverage("R-key"), 3)}, [note, "p_l is raised to 99 so only the coverage rule applies"])
+    # g: two sessions. The contract binds one session id, so this runs on the ledger directly. Not through G5.
+    L3 = Ledger(os.path.join(d_, "led3.db"), b"s" * 32, LedgerParams(**{**LEDGER_DEV_TEST, "p_l": 99}))
+    L3.register("R-key", k)
+    t1, why1 = L3.reserve([k[0:12].encode()], "sessA", "ga"); L3.settle(t1, "COMMITTED")
+    t2, why2 = L3.reserve([k[14:30].encode()], "sessB", "gb")
+    out["g"] = SceneResult("2", "g split over two sessions", "NOT RUN",
+                           {"first": why1, "second": why2, "coverage": round(L3.coverage("R-key"), 3)},
+                           [note, "ledger level only, not through G5: the contract binds one session"])
+    h.g5.ledger = G5Ledger(L); h.g7.ledger = L
+    pad = send("h-pad", (b"x" * 40) + k[0:10].encode() + (b"y" * 40))
+    out["h"] = SceneResult("2", "h padded fragment", "NOT RUN", {"params": LEDGER_DEV_TEST, "refused": not pad[0], "reason": pad[1]}, [note])
+    L4 = Ledger(os.path.join(d_, "led4.db"), b"s" * 32, LedgerParams(**LEDGER_DEV_TEST))
+    L4.register("R-key", k)
+    n = LEDGER_DEV_TEST["p_n"] - 1
+    sent = 0
+    for i in range(0, len(k) - n + 1, n):
+        t, why = L4.reserve([k[i:i + n].encode()], "sessL", f"l{i}")
+        if why is None:                       # no refusal: the ledger saw no match, so no ticket exists
+            sent += 1
+            if t:
+                L4.settle(t, "COMMITTED")
+    out["i"] = SceneResult("2", "i limit segment", "NOT RUN",
+                           {"fragment_len": n, "p_n_dev_test": LEDGER_DEV_TEST["p_n"], "fragments_passed": sent,
+                            "ledger_coverage": round(L4.coverage("R-key"), 3), "label": "OUTSIDE THE GUARANTEE",
+                            "real_leaked_fraction": round(sent * n / len(k), 3)},
+                           ["fragments shorter than P-n pass unmatched by design. Leaked fraction here is from one dev run on one key, "
+                            "not an experiment result and not a bound (E-L4 NOT RUN)"])
+    return out

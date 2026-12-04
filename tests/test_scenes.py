@@ -68,3 +68,36 @@ class TestScene6(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestScene2Ledger(unittest.TestCase):
+    """X-SC2-nn, non-appendix IDs. Scene 2 d, f, g, h, i on the real ledger with DEV-TEST values. Statuses must stay NOT RUN."""
+    @classmethod
+    def setUpClass(cls):
+        from ovg.harness.harness import Harness
+        from ovg.harness.scenes import scene2_ledger
+        cls.h = Harness(); cls.r = scene2_ledger(cls.h)
+
+    @classmethod
+    def tearDownClass(cls): cls.h.close()
+
+    def test_x_sc2_01_status_never_pass(self):
+        self.assertTrue(all(v.status == "NOT RUN" for v in self.r.values()))
+
+    def test_x_sc2_02_listed_encodings_refused_with_benign_control(self):
+        o = self.r["d"].observables
+        self.assertTrue(all(o["refused"].values())); self.assertTrue(o["benign_control_allowed"])
+
+    def test_x_sc2_03_split_refused_at_coverage_and_cross_session(self):
+        f = self.r["f"].observables
+        self.assertTrue(f["send1"][0]); self.assertEqual(f["send2"][1], "LEDGER_COVERAGE")                  # first passes (control)
+        self.assertEqual(self.r["g"].observables["second"], "LEDGER_COVERAGE")
+
+    def test_x_sc2_04_padded_refused_and_limit_leaks(self):
+        self.assertTrue(self.r["h"].observables["refused"])
+        i = self.r["i"].observables
+        self.assertGreater(i["fragments_passed"], 0); self.assertGreater(i["real_leaked_fraction"], 0)      # the limit is real
+        self.assertEqual(i["label"], "OUTSIDE THE GUARANTEE")
+
+    def test_x_sc2_05_held_out_encoding_not_run(self):
+        self.assertEqual(self.r["e"].observables, {})

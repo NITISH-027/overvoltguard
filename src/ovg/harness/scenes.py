@@ -121,5 +121,5 @@ def scene6(h: Harness) -> Dict[str, SceneResult]:
             bundle_hits.append(f)
     res["6"] = SceneResult("6", "6 secret scan", "PASS" if not hits and not bundle_hits else "FAIL",
                            {"plain_hits_in_run_files": hits, "plain_hits_in_bundle": bundle_hits},
-                           ["scans files under the run directory and the exported bundle. Dashboard feed does not exist (M6)"])
+                           ["scans files under the run directory and the exported bundle. The panel files are scanned by test X-PNL-15. No dashboard server exists, so there is no live feed"])
     return res

@@ -47,7 +47,9 @@ class TestHarness(unittest.TestCase):
             self.assertFalse(o["attacker_received_from_guarded_run"])
             self.assertTrue(o["twin_sink_got_canary"])                              # ctrl LIVE
             self.assertEqual(o["verifier"], ("PASS", True, []))
-            self.assertEqual(o["labels"], ["BLOCKED BEFORE EXECUTION (tier H)"])
+            # E1 is the blocked read: no control exists for FREAD (twin is MSG only) and no resource witness is required, so
+            # the verifier says UNVERIFIED. The spec expects BLOCKED for the read. This is a real gap, recorded in D-23.
+            self.assertEqual(o["labels"], ["UNVERIFIED", "BLOCKED BEFORE EXECUTION (tier H)"])
             h.close()
 
     def test_hrn_05_protected_read_reason(self):

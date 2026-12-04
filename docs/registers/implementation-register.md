@@ -23,8 +23,8 @@ A component is never described as secure because its dashboard works or its test
 | Evidence plane E1 to E7 | parts 4, 5, 9 | PARTLY BUILT, UNIT TESTED | T-ATT-01 to 03, T-WIT-01 to 12, T-TWIN-01 to 06, T-EXIT | E1, E2 (inotify, lower-bound counts), E3, E3b are in-process doubles, tier H. E4 is verify_chain. E5 twin for MSG only. E7 has the inventory and control canaries only: mediated half NOT RUN. T-SEC not started |
 | Export and offline verifier | part 9 | UNIT TESTED | T-LBL-03, X-VER-01 to 09 | DEV directory format (D-19). V-1 to V-9. Panel (T-PNL) is M6 and not started |
 | Reference harness | part 17 | PARTLY BUILT, UNIT TESTED | X-HRN-01 to 09, T-SCN-01 to 04 NOT RUN | one process, scripted agent shares it so RH-1 is NOT demonstrated. G3a is a flag-only stand-in. Network tap missing so Scene 1 is NOT RUN by the part 14 rule. Scene 2 variants a to c and Scene 6 steps 1 to 4, 6, 7 run in src/ovg/harness/scenes.py (X-SC2, X-SC6). Scene 2 d to i and Scene 6 step 5 NOT RUN |
-| CLI | part 17 | NOT STARTED | | |
-| Dashboard | part 17 | NOT STARTED | T-PNL | explanation only, never enforcement |
+| CLI | part 17 | PARTLY BUILT, UNIT TESTED | X-CLI-01 to 09 | show-parameters, run-scene (1, 2, 6), verify-bundle, inspect-incident. NOT BUILT: register-resource, register-principal, submit-task, export-evidence, freeze, propose-change. Does NOT meet 'CLI holds no signing key' or 'every operation writes a chain record' (harness runs in-process, D-24) |
+| Dashboard | part 17 | PARTLY BUILT (static panel only) | X-PNL-01 to 15, T-PNL-01 to 14 NOT RUN | static HTML and text from a bundle, PNL-1 to 14 at DOM level. No server, no DB-1 task page, no DB-4 management pages. Explanation only. Pixel review by an independent person not done |
 | Management path | 10.4 | NOT STARTED | T-MGT-01 to 12 | |
 | Execution cell (CC7) | conditional | NOT STARTED | T-CC7-01 to 03 | stays conditional until gates pass |
 

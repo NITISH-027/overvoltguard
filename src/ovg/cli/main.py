@@ -136,6 +136,14 @@ def cmd_dashboard(a):
     return 0
 
 
+def cmd_cc7(a):
+    from ..cc7 import run_cc7
+    r = run_cc7()
+    print(json.dumps(r, indent=1, sort_keys=True))
+    print("RESULT for this machine and kernel today:", r["cc7"], "(tier H, same author). Not a property of the code.")
+    return 0 if r["cc7"] == "CC7_PASSED" else 3
+
+
 def cmd_guard_serve(a):
     from ..service import GuardService
     g = GuardService(a.state)
@@ -185,6 +193,7 @@ def main(argv=None) -> int:
     gi.set_defaults(f=cmd_guard_init)
     ds = sp.add_parser("dashboard"); ds.add_argument("--state", required=True); ds.add_argument("--bundles", required=True); ds.add_argument("--port", type=int, default=8765)
     ds.set_defaults(f=cmd_dashboard)
+    c7 = sp.add_parser("cc7"); c7.set_defaults(f=cmd_cc7)
     gs = sp.add_parser("guard-serve"); gs.add_argument("--state", required=True); gs.set_defaults(f=cmd_guard_serve)
     def op(name, build):
         q = sp.add_parser(name); q.add_argument("--state", required=True); build(q)

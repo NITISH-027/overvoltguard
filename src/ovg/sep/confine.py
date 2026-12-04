@@ -27,6 +27,7 @@ FS = {"EXECUTE": 0, "WRITE_FILE": 1, "READ_FILE": 2, "READ_DIR": 3, "REMOVE_DIR"
 FS_ABI = {"REFER": 2, "TRUNCATE": 3, "IOCTL_DEV": 5}
 NET_BIND, NET_CONNECT = 1 << 0, 1 << 1
 SCOPE_ABSTRACT, SCOPE_SIGNAL = 1 << 0, 1 << 1
+CLONE_NEWNS, CLONE_NEWPID = 0x00020000, 0x20000000      # used by the CC7 cell only
 
 
 def landlock_abi() -> int:
@@ -80,7 +81,7 @@ def _seccomp_prog():
     return b"".join(p), len(p)
 
 
-def make_preexec(read_paths, abi: int):
+def make_preexec(read_paths, abi: int, extra_ns: int = 0):
     """Return a function for subprocess.Popen(preexec_fn=...). It runs in the forked child, single threaded."""
     read_paths = [p for p in read_paths if os.path.exists(p)]
 
@@ -90,7 +91,7 @@ def make_preexec(read_paths, abi: int):
             raise OSError(ctypes.get_errno(), "confinement step failed: " + what)
         if libc.prctl(38, 1, 0, 0, 0) != 0:
             fail("no_new_privs")
-        if libc.unshare(CLONE_NEWUSER | CLONE_NEWNET | CLONE_NEWIPC | CLONE_NEWUTS) != 0:
+        if libc.unshare(CLONE_NEWUSER | CLONE_NEWNET | CLONE_NEWIPC | CLONE_NEWUTS | extra_ns) != 0:
             fail("unshare")
         handled = _fs_mask(abi)
         net = (NET_BIND | NET_CONNECT) if abi >= 4 else 0

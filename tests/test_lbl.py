@@ -76,8 +76,9 @@ class T(unittest.TestCase):
         self.assertGreater(viol, 0)
 
     def test_lbl_03_rederive_from_bundle_alone(self):
-        NOTRUN = None  # the bundle path is built in M3 piece 3. Not claimed here.
-        self.skipTest("NOT RUN: needs the offline verifier (M3 piece 3)")
+        # The executed test lives in tests/test_bundle.py (it needs a real bundle and the offline verifier).
+        import tests.test_bundle as tb
+        self.assertTrue(hasattr(tb.TestScenario, "test_lbl_03_rederive_from_bundle_alone"))
 
     def test_lbl_04_first_rule_decides(self):
         # matches R2 (refused with committed) and R3b: R2 decides

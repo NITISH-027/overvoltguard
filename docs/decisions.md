@@ -45,3 +45,13 @@ D-17 G8 audit chain (src/ovg/g8/chain.py). Choices where the spec is silent or i
 
 D-18 Evidence sources (src/ovg/evidence/source.py). Source stream record OVC1/src is my layout: the spec gives the HEARTBEAT body but no wire format for source streams. Hash and signature reuse the OVC1-REC domain tag (no new tag). Sealed raw uses X25519, HKDF-SHA256, AES-GCM, my choice, not in the spec. Raw digest in the attempt stream is KD with the OVC1-REGKEY tag, a stand-in until K_reg exists. MISSING for a source means an expected record id (for example a canary) is absent from a valid, continuous stream. Params (P-HB-s, P-HB-TOL, P-PRE, P-DELIV, P-MARGIN, P-CLK) have no defaults, tests use DEV-TEST values. E2 uses Linux inotify, which cannot say who opened a file and coalesces events: counts are a lower bound and accessor opens are excluded by bracket. A kernel-level observer (fanotify or audit) needs privileges I do not have and is not built. E3 and E3b are in-process doubles. All of E1 to E3b are tier H.
 
+D-19 Bundle, verifier and twin (src/ovg/evidence/export.py). Spec points resolved by me:
+ (a) Circularity: spec 9.1 says the manifest digest is every stream's genesis value, and the manifest lists file digests. Both cannot hold. The manifest here is fixed before the run and holds no file digests. Its hash is the genesis. File digests live in index.json, and the bundle hash is the hash of index.json.
+ (b) The bundle is a directory of JSON files with hex for binary. The spec gives the content list but no byte format.
+ (c) The verifier takes the bundle path, the judge's key copy and the anchor public key. Bundle keys that differ from the judge's are a V-2 difference. The verifier's own label stands whatever labels.json says.
+ (d) Order OK for a refused effect: attempt timestamp not later than the decision timestamp plus P-CLK. A later attempt gives UNKNOWN, since 5.3 gives no rule for it. VIOLATED if an effect observation precedes the decision by more than P-CLK, or a token's records are out of order.
+ (e) Twin: MSG effects only. Shape = schema, channel, subject present, attachment count, reply_ref present, body non-empty. Recipient and body are replaced by canary values. Unobserved properties are outside the shape (T-TWIN-05 shows this).
+ (f) The scenario test is a Scene 2 style run: a refused send to an address outside the contract, a twin control, and a benign allowed send. Sources are in-process doubles run by the guard's operator, so the label is tier H, as the verifier computes.
+ (g) bounded is always false and cell comes from the manifest. CC7 is not built (M7), so CONTAINED cannot be reached from a real bundle.
+ (h) Extra tests carry X-VER IDs. They are additions, not appendix IDs.
+

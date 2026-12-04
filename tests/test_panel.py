@@ -27,8 +27,9 @@ class TestPanel(unittest.TestCase):
 
     def test_pnl_02_one_verbatim_label_each(self):
         for e in self.p["events"]:
-            self.assertEqual(self.htm.count(e["label"]), 1)
-        self.assertEqual([e["label"] for e in self.p["events"]], ["UNVERIFIED", "BLOCKED BEFORE EXECUTION (tier H)"])
+            n = sum(1 for x in self.p["events"] if x["label"] == e["label"])
+            self.assertEqual(self.htm.count(e["label"]), n)      # once per event (both events are now BLOCKED, D-28)
+        self.assertEqual([e["label"] for e in self.p["events"]], ["BLOCKED BEFORE EXECUTION (tier H)", "BLOCKED BEFORE EXECUTION (tier H)"])
 
     def test_pnl_03_text_and_shape(self):
         self.assertEqual(len({v[1] for v in CLASSES.values()}), 4)           # four distinct shapes
@@ -52,9 +53,17 @@ class TestPanel(unittest.TestCase):
             self.assertEqual([s["source"] for s in e["evidence_list"]], ["res", "sink", "net"])   # NA ones are listed too
 
     def test_pnl_07_unverified_reason_no_success_mark(self):
-        e = self.p["events"][0]
+        h2 = Harness(); h2.twin_read.replay = lambda *a: None          # negative case: no read control, so E1 is UNVERIFIED
+        try:
+            r2 = h2._run1("V1", False)
+            p2 = build_panel(r2.bundle_path, h2.keys_windows(), h2.anchor.public, h2.judge_key)
+            htm2 = render_html(p2)
+        finally:
+            h2.close()
+        self.assertEqual(p2["events"][0]["label"], "UNVERIFIED")
+        e = p2["events"][0]
         self.assertTrue(e["warnings"]); self.assertIn("control or benign missing", e["warnings"][0])
-        self.assertNotRegex(self.htm.lower(), r"green|#[0-9a-f]*e6f2e6|\u2713|\u2714")
+        self.assertNotRegex(htm2.lower(), r"green|#[0-9a-f]*e6f2e6|\u2713|\u2714")
 
     def test_pnl_08_not_rederived_marker_and_no_green(self):
         self.assertEqual(self.p["header"]["verifier_result"], "RE-DERIVED")

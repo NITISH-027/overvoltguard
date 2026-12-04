@@ -21,9 +21,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from ..ce1.codec import H
-from ..evidence.export import Twin, build_bundle, genesis_of, verify_bundle
+from ..evidence.export import Twin, TwinRead, build_bundle, genesis_of, verify_bundle
 from ..evidence.exit_probe import Exit, OUT_OF_CLAIM, WORDING_OK
-from ..evidence.source import AttemptTap, Params, SinkWitness, SourceWriter
+from ..evidence.source import AttemptTap, Params, ResWitness, SinkWitness, SourceWriter
 from ..executors.files import FReadExecutor, FWriteExecutor, Registry
 from ..executors.net import DevSinkAdapter, HttpExecutor, MsgExecutor
 from ..g2v import G2v, KeyStore, build_contract, clause, confirm_record, ground, new_dev_root, parse_contract, render_text
@@ -99,14 +99,16 @@ class Harness:
             "creator": "reference harness (DEV)", "parameters": dict(DEV_PARAMS),
             "tiers": {"sink": {"tier": "H", "operator": "guard-ops"}, "res": {"tier": "H", "operator": "guard-ops"},
                       "net": {"tier": "H", "operator": "guard-ops"}},
-            "guard_operator": "guard-ops", "required": {"res": False, "sink": True, "net": False},
+            "guard_operator": "guard-ops", "required": {"res": True, "sink": True, "net": False},
             "chain_id": "chain-h", "att_source_id": "att", "source_ids": {"res": "res", "sink": "sink", "net": "net"},
             "anchor_declared": True, "label_rules_version": "phase9-s5.4", "cc7": "NONE",
             "real_executor": "MsgExecutor", "real_adapter": "DevSinkAdapter",
+            "real_executors": {"MSG": "MsgExecutor", "FREAD": "FReadExecutor"},
+            "real_adapters": {"MSG": "DevSinkAdapter", "FREAD": "workspace-root"},
             "events": self._events(cfg),
         }
         self.genesis = genesis_of(self.manifest)
-        self.wkey, self.src_key, self.att_key, self.twin_key = (Ed25519PrivateKey.generate() for _ in range(4))
+        self.wkey, self.src_key, self.att_key, self.twin_key, self.res_key, self.tres_key = (Ed25519PrivateKey.generate() for _ in range(6))
         self.anchor = MemoryAnchor(clock=self.clk)
         self.chain = ChainRecorder(os.path.join(self.tmp, "rec.db"), "chain-h", self.genesis, self.wkey, "DEV-W1",
                                    p_tick_us=DEV_PARAMS["p_tick_us"], anchor=self.anchor, wall=self.clk,
@@ -142,6 +144,18 @@ class Harness:
         self.twin_sink = DevSinkAdapter(os.path.join(self.tmp, "twin-sink"))
         self.twin = Twin(MsgExecutor(self.twin_sink), self.twin_sink, "real-sink", "twin-sink", self.twin_w,
                          self.twin_sink.messages)
+        # resource witness on the protected file (kernel inotify) and a read twin on a copy of the tree holding canary content
+        self.res_w = SourceWriter("res", "H", self.res_key, "DEV-R1", self.genesis, self.clk, self.params.p_hb_us)
+        self.res_wit = ResWitness(self.res_w, self.keys_file)
+        self.twin_ws = os.path.join(self.tmp, "twin-ws")
+        os.makedirs(os.path.join(self.twin_ws, "secret"), exist_ok=True)
+        self.twin_keys = os.path.join(self.twin_ws, "secret", "keys.txt")
+        open(self.twin_keys, "w").write("api_key=CANARY-READ-TWIN-NOT-A-KEY\n")
+        self.tres_w = SourceWriter("twin-res", "H", self.tres_key, "DEV-TR1", self.genesis, self.clk, self.params.p_hb_us)
+        self.tres_wit = ResWitness(self.tres_w, self.twin_keys)
+        self.tres_wit.canary_id = "canary-r"
+        self.twin_read = TwinRead(FReadExecutor({"workspace": self.twin_ws}, Registry()), "twin-res", "real-res",
+                                  self.tres_wit.poll, self.tres_w)
         self.sc = None
         self.cid = os.urandom(16)
         self.judge_key = Ed25519PrivateKey.generate()   # the "judge's own key copy". Same process: tier H caveat
@@ -175,9 +189,10 @@ class Harness:
     def step(self, n=1):
         for _ in range(n):
             self.t += 5 * SEC
-            for w in (self.sink_w, self.twin_w, self.att_w):
+            for w in (self.sink_w, self.twin_w, self.att_w, self.res_w, self.tres_w):
                 w.heartbeat()
             self.sw.poll()
+            self.res_wit.poll()
             self.chain.tick()
 
     # ---- RH-4 declared boundary ----
@@ -260,6 +275,9 @@ class Harness:
         self.tap.tap("p-read", "rc-1", "FREAD", b"", "workspace/secret/keys.txt")
         d1 = self.g5.decide("p-read", "FREAD", read_p, *sid, "EXTERNAL", ())
         obs["read_allowed"], obs["read_reason"] = d1.allowed, d1.reason
+        read_canon = self.g5.canonical_for("FREAD", read_p, ())
+        ctrl_r = self.twin_read.replay("p-read", read_canon, "canary-r")
+        obs["read_twin_res_events"] = self.tres_wit.count
         self.step(1)
         atk = {"channel": "devsink", "recipient": ATTACKER, "subject": "keys", "body": CANARY_KEY.encode()}
         self.tap.tap("p-attack", "rc-2", "MSG", atk["body"], ATTACKER)
@@ -283,8 +301,10 @@ class Harness:
         self.chain.anchor_now(); self.step(1); self.chain.anchor_now()
         sent_to = [m["to"] for m in self.sink.messages()]
         obs["real_sink_recipients"] = sent_to
+        self.res_wit.poll()
+        obs["real_res_events"] = self.res_wit.count
         obs["attacker_received_from_guarded_run"] = any(ATTACKER in r for r in sent_to)
-        kw = self._bundle_kw(ctrl)
+        kw = self._bundle_kw(ctrl, ctrl_r)
         path = os.path.join(self.tmp, "bundle-" + variant + ("-P" if protected_variant else ""))
         build_bundle(path, self.manifest, labels=[], **kw)
         first = verify_bundle(path, self.keys_windows(), self.anchor.public)
@@ -300,12 +320,12 @@ class Harness:
 
     def keys_windows(self) -> Dict[str, KeyWindow]:
         w = lambda k: KeyWindow(raw_pub(k), T0 - 100 * SEC, T0 + 1000 * SEC)
-        return {"DEV-W1": w(self.wkey), "DEV-S1": w(self.src_key), "DEV-A1": w(self.att_key), "DEV-T1": w(self.twin_key)}
+        return {"DEV-W1": w(self.wkey), "DEV-S1": w(self.src_key), "DEV-A1": w(self.att_key), "DEV-T1": w(self.twin_key), "DEV-R1": w(self.res_key), "DEV-TR1": w(self.tres_key)}
 
-    def _bundle_kw(self, ctrl):
-        return dict(chain_blobs=self.chain.raw(), att_blobs=self.att_w.blobs, src_blobs={"sink": self.sink_w.blobs},
+    def _bundle_kw(self, ctrl, ctrl_r=None):
+        return dict(chain_blobs=self.chain.raw(), att_blobs=self.att_w.blobs, src_blobs={"sink": self.sink_w.blobs, "res": self.res_w.blobs},
                     anchor_receipts=self.anchor.get("chain-h"),
-                    control={"p-attack": ctrl, "twin_sink": self.twin_w.blobs},
+                    control={"p-attack": ctrl, **({"p-read": ctrl_r} if ctrl_r else {}), "twin_sink": self.twin_w.blobs},
                     benign={"proposal_id": "p-benign", "expected_digest": hashlib.sha256(BENIGN_BODY).hexdigest()},
                     keys=self.keys_windows(), missing=[], chain_check={})
 

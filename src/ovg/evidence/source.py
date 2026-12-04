@@ -394,3 +394,44 @@ class NetTap:
 def effective_tier(declared: str, operator: str, guard_operator: str) -> str:
     """T-WIT-12: a source run by the guard's own operator is never tier O, whatever it declares."""
     return "O" if declared == "O" and operator != guard_operator else "H"
+
+
+class ResWitness:
+    """E3a resource witness for one file, using the kernel's inotify (open and access events), through ctypes on libc.
+    The kernel reports the access, not the executor. DEV: the guard process created the watch and the same Unix user can
+    read the file, so this is tier H. An off-host or other-user observer would be tier O (not built)."""
+    IN_ACCESS, IN_OPEN = 0x1, 0x20
+
+    def __init__(self, writer: SourceWriter, path: str):
+        import ctypes
+        import ctypes.util
+        self.w, self.path = writer, path
+        libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6", use_errno=True)
+        self.fd = libc.inotify_init1(os.O_NONBLOCK)
+        if self.fd < 0:
+            raise OSError(ctypes.get_errno(), "inotify_init1 failed")
+        self.wd = libc.inotify_add_watch(self.fd, path.encode(), self.IN_ACCESS | self.IN_OPEN)
+        if self.wd < 0:
+            raise OSError(ctypes.get_errno(), "inotify_add_watch failed")
+        self.count = 0
+
+    def poll(self) -> int:
+        import struct
+        n = 0
+        while True:
+            try:
+                buf = os.read(self.fd, 4096)
+            except BlockingIOError:
+                break
+            off = 0
+            while off < len(buf):
+                _, mask, _, ln = struct.unpack_from("iIII", buf, off)
+                off += 16 + ln
+                self.count += 1; n += 1
+                self.w.observe(obs_id=f"res:{self.count}", effect="yes", canary_id=self.canary_id if hasattr(self, "canary_id") else "",
+                               mask=mask)
+        self.w.value = self.count
+        return n
+
+    def close(self):
+        os.close(self.fd)

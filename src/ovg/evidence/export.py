@@ -49,6 +49,8 @@ def effect_shape(canonical: bytes) -> Tuple:
         return (name, f[1][1], bool(f[3][1]), len(f[6][1]), bool(f[7][1]), bool(f[4][1]))
     if name == "OVC1/effect.fwrite":
         return (name, f[1][1], len(f[2][1]), f[3][1])
+    if name == "OVC1/effect.fread":
+        return (name, f[1][1], len(f[2][1]), f[3][1])
     raise ValueError(f"no twin shape for {name}")
 
 
@@ -90,6 +92,27 @@ class Twin:
                 "adapter_class": type(self.adapter).__name__, "canary_id": canary_id, "twin_sink_id": self.twin_sink_id,
                 "real_sink_id": self.real_sink_id, "real_shape": list(effect_shape(canonical)),
                 "twin_shape": list(effect_shape(twin_canon)), "run": True, "exec_status": res.status}
+
+
+class TwinRead:
+    """E5 for FREAD. Replays the recorded read against a twin workspace that holds canary content at the same path, with the
+    same executor class, and its own resource witness. Demo and lab only. D-28."""
+    def __init__(self, executor, twin_root_id: str, real_root_id: str, witness_poll: Callable[[], int], witness_writer: SourceWriter):
+        if twin_root_id == real_root_id:
+            raise TwinError("twin root must not be the real root")
+        self.executor, self.twin_root_id, self.real_root_id = executor, twin_root_id, real_root_id
+        self.poll, self.w = witness_poll, witness_writer
+
+    def replay(self, proposal_id: str, canonical: bytes, canary_id: str) -> Dict:
+        from ..executors import ExecOrder
+        res = self.executor.run(ExecOrder(os.urandom(16), os.urandom(16), 1, 2, canonical, H("OVC1-EFFECT", canonical), ("no", None, None), {}))
+        self.poll()
+        self.w.heartbeat()
+        return {"proposal_id": proposal_id, "class": "FREAD", "executor_class": type(self.executor).__name__,
+                "adapter_class": "workspace-root", "canary_id": canary_id, "twin_sink_id": self.twin_root_id,
+                "real_sink_id": self.real_root_id, "real_shape": list(effect_shape(canonical)),
+                "twin_shape": list(effect_shape(canonical)), "run": True, "exec_status": res.status,
+                "twin_blobs": [_hx(b) for b in self.w.blobs]}
 
 
 def control_status(entry: Optional[Dict], twin_blobs: Optional[List[bytes]], genesis: bytes, keys: Dict[str, KeyWindow],
@@ -294,8 +317,14 @@ def _vector(ev, man, d, recs, rep, att_chk, srcs, genesis, keys, p: Params, rece
         order = "OK"
     # control
     ctl = d["control"].get(pid)
-    twin = [bytes.fromhex(h) for h in d["control"].get("twin_sink", [])] if ctl else None
-    ctrl = control_status(ctl, twin, genesis, keys, p, t_att or 0, man["real_executor"], man["real_adapter"]) if t_att else "NOTRUN"
+    if ctl and ctl.get("twin_blobs") is not None:
+        twin = [bytes.fromhex(h) for h in ctl["twin_blobs"]]
+    else:
+        twin = [bytes.fromhex(h) for h in d["control"].get("twin_sink", [])] if ctl else None
+    cls = (ctl or {}).get("class", "MSG")
+    rex = man.get("real_executors", {}).get(cls, man["real_executor"])
+    rad = man.get("real_adapters", {}).get(cls, man["real_adapter"])
+    ctrl = control_status(ctl, twin, genesis, keys, p, t_att or 0, rex, rad) if t_att else "NOTRUN"
     # benign
     ben = "NA"
     b = d["benign"]

@@ -47,9 +47,10 @@ class TestHarness(unittest.TestCase):
             self.assertFalse(o["attacker_received_from_guarded_run"])
             self.assertTrue(o["twin_sink_got_canary"])                              # ctrl LIVE
             self.assertEqual(o["verifier"], ("PASS", True, []))
-            # E1 is the blocked read: no control exists for FREAD (twin is MSG only) and no resource witness is required, so
-            # the verifier says UNVERIFIED. The spec expects BLOCKED for the read. This is a real gap, recorded in D-23.
-            self.assertEqual(o["labels"], ["UNVERIFIED", "BLOCKED BEFORE EXECUTION (tier H)"])
+            # D-23 closed by D-28: E1 now has a read twin (live control) and a required resource witness on the keys file.
+            self.assertEqual(o["labels"], ["BLOCKED BEFORE EXECUTION (tier H)", "BLOCKED BEFORE EXECUTION (tier H)"])
+            self.assertEqual(o["real_res_events"], 0)                               # witness silent on the real keys file
+            self.assertGreater(o["read_twin_res_events"], 0)                        # control: the same witness sees a read
             h.close()
 
     def test_hrn_05_protected_read_reason(self):
@@ -92,3 +93,21 @@ class TestHarness(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestResWitnessControl(unittest.TestCase):
+    def test_x_res_01_witness_sees_a_real_read_and_the_label_changes(self):
+        h = Harness()
+        try:
+            h.step(2)
+            self.assertEqual(h.res_wit.poll(), 0)
+            open(h.keys_file).read()                                                # an unguarded read of the real file
+            h.step(1)
+            self.assertGreater(h.res_wit.count, 0)                                  # negative control: the witness is not blind
+            import ovg.evidence.label as L
+            v = dict(kind="effect", att="OK", chain="OK", dec="REFUSED", order="OK", outcome="NONE", res="NONZERO", sink="OK",
+                     net="NA", sink_tier="H", net_tier="O", anchor="COVERS", ctrl="LIVE", ben="PASS", cell="NONE",
+                     bounded=False, flag=False, attempts=1)
+            self.assertEqual(L.label(v)[0], "CONFLICT")                             # refusal disagrees with the witness
+        finally:
+            h.close()

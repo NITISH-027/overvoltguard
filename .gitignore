@@ -1,2 +1,41 @@
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+# Guard runtime state, keys, bundles and databases (never commit these)
+state/
+*-state/
+ovg-state/
+ovg-demo/
+ovg-bundles/
+bundles/
+out/
+*.sock
+*.db
+*.db-journal
+*.sqlite*
+guard.sock
+params.json
+keystore*
+judge_keys.json
+anchor_pub.hex
+# Secrets and local config
+.env
+.env.*
+*.key
+*.pem
+*.p12
+id_rsa*
+# Editor and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+# Build output and archives
+*.zip
+dist/
+build/

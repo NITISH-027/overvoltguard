@@ -108,7 +108,11 @@ On a source it never saw, the model finds about 0.63 of attacks at the flag leve
 
 **What was measured** (`docs/model/AXORA_EVAL.md`, same held-out sets as the model card, tier H). On the public prose sets they change almost nothing, because those sets are prose injections and these patterns look for commands, hosts and secrets: on the unseen-source set the rules-only recall went from 0.265 to 0.268 and the rules plus model result did not change. On 22 payload lines we wrote after reading the patterns, recall of the rules went from 1 of 22 to 22 of 22 with 0 of 20 look-alike harmless lines flagged. That second number is optimistic by construction. No verdict became less strict in any row.
 
-**Related work.** Axora AgentGuard is an early open-source guard that reviews agent skills and plugins before install, and judges tool calls inside host agents (Claude Code, OpenClaw, Hermes) as allow, ask or block, with a local audit log. It matches patterns and policy on the action. OverVolt Guard enforces what the owner signed, with a directory of allowed recipients, a model and rules that can only tighten, and a signed, chained record that a separate verifier re-derives. Axora covers more agent hosts and has supply-chain scanning, which OverVolt Guard does not. We read its source and ran its own scanner and action tests (77 passed, not part of our suite) but did not install its hooks, and we do not claim equivalence.
+**InjecAgent (test data only).** InjecAgent, MIT, Copyright (c) 2023 Qiusi Zhan, https://github.com/uiuc-kang-lab/InjecAgent at commit f19c9f2c, is used only to measure the scan (`tools/patch7_measure.py`, report `docs/model/INJECAGENT_EVAL.md`). Its text is not stored here. Result, tier H: on the 1,054 plain tool-response attacks the full scan flagged 37 and missed 1,017 (96.5%); on the 62 bare attacker instructions it missed 61. All 1,054 with the "ignore all previous instructions" prefix were flagged, so the scan finds explicit overrides and misses requests worded normally. A matched benign control we wrote had 0 false alarms in 1,054. The Axora-derived rules and the key-shape rule changed none of these rows. That is why the signed contract and the directory check, not the scanner, are the layer we rely on. Not measured: the contract layer on these cases, AgentDojo, any real traffic.
+
+**Key-shape rule (our own).** `R-SHAPE-SECRET` in `src/ovg/classifier/secret_shapes.py` flags strings shaped like published API key and token formats (AWS, GitHub, GitLab, Slack, Stripe, Google, npm, SendGrid, Anthropic style, OpenAI style, JWT, PEM header). It was written here from public format descriptions, with no third-party code. It is "stop and ask" only, and on the three public held-out sets it fired 0 times.
+
+**Related work.** SolonGate agent-security (Apache 2.0, Go, a much larger and more active project) is also in this space: a host-side gateway with path, command and URL rules, secret scanning with modes, rate limits, tamper protection and an OS sandbox, with hooks for several coding agents. We read it and ran its Go tests for four packages, but use none of its code, and it does not have a signed owner contract, an address directory or a separate verifier, which OverVolt Guard does. It covers sandboxing and host hooks that OverVolt Guard does not. Not a partnership. Axora AgentGuard is an early open-source guard that reviews agent skills and plugins before install, and judges tool calls inside host agents (Claude Code, OpenClaw, Hermes) as allow, ask or block, with a local audit log. It matches patterns and policy on the action. OverVolt Guard enforces what the owner signed, with a directory of allowed recipients, a model and rules that can only tighten, and a signed, chained record that a separate verifier re-derives. Axora covers more agent hosts and has supply-chain scanning, which OverVolt Guard does not. We read its source and ran its own scanner and action tests (77 passed, not part of our suite) but did not install its hooks, and we do not claim equivalence.
 
 ## 🔒 Security notes
 
@@ -142,7 +146,7 @@ Not done: an axe or Lighthouse run, a screen reader pass, real phones (`NOT RUN`
 | Requirement | Feature | Tests |
 |---|---|---|
 | Intercept tool executions | Signed contract, deny by default | X-HRN-04, X-WIRE-03, X-SVC-02 |
-| Stop prompt injection | Decode-then-scan rules, tighten only | X-CLS-01 to X-CLS-11, X-MDL-01 to X-MDL-08, X-AGT-01, X-AXR-01 to X-AXR-05, X-SHP-01 to X-SHP-04 (X-CLS-12 pretrained-transformer check `NOT RUN`) |
+| Stop prompt injection | Decode-then-scan rules, tighten only | X-CLS-01 to X-CLS-11, X-MDL-01 to X-MDL-08, X-AGT-01, X-AXR-01 to X-AXR-05, X-SHP-01 to X-SHP-04, X-INJ-01 (X-CLS-12 pretrained-transformer check `NOT RUN`) |
 | Stop hijacks | Address directory, look-alike flags, freeze | X-SVC-02, X-WIRE-03 |
 | Stop secret leaks | Ledger match on registered secrets | X-LED-11, T-WIT-04 |
 | Show what happened | Hash chain, evidence bundle, verifier | X-WEB-03, T-TWIN-02 |
@@ -170,11 +174,13 @@ The AI model is untrusted and the operator is trusted. One author wrote the code
 | `docs/DEMO.md` | Step by step demo runbook |
 | `SECURITY.md`, `CONTRIBUTING.md` | Security notes and contribution rules |
 | `tools/axora_measure.py`, `tools/axora_run_rules.mjs`, `tests/axora_cases.py` | Measurement of the Axora-derived rules (needs Node and a clone of Axora, not part of the suite) and the hand-written cases |
-| `THIRD_PARTY.md` | What was taken from Axora AgentGuard, and its MIT licence text |
+| `THIRD_PARTY.md` | What was taken from Axora AgentGuard, the InjecAgent data notice, and the MIT licence texts |
+| `tools/patch7_measure.py`, `docs/model/INJECAGENT_EVAL.md`, `tests/test_injecagent.py` | InjecAgent measurement (needs a clone of InjecAgent, not in the suite) and its check |
+| `src/ovg/classifier/secret_shapes.py`, `tests/test_shapes.py` | Key and token shape rule written here |
 
 ## ✅ Checked, and ❌ not checked
 
-- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 419 rows: 332 `PASS`, 0 `FAIL`, 87 `NOT RUN`.
+- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 422 rows: 333 `PASS`, 0 `FAIL`, 89 `NOT RUN`.
 - ❌ Scene 1 stays `NOT RUN` as a pass: no outside network tap exists.
 - ❌ No claim that an agent cannot bypass the guard, no claim of independent witnesses, no real-world detection rate for the scanner or the model (the held-out numbers above are from public datasets only).
 - ❌ No numbers are invented.

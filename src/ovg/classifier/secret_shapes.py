@@ -2,7 +2,7 @@
 The prefixes and lengths are the public formats each vendor documents (AWS access key IDs, GitHub, GitLab, Slack, Stripe, Google, npm, SendGrid,
 OpenAI style and Anthropic style keys, JWTs, PEM private key headers). They were written from those public descriptions, not copied from any
 scanner. Like every scanner rule here it only adds a BORDERLINE hit (stop and ask), so it can tighten a verdict and never loosen one. A shape match
-does not prove a real secret: examples in docs match too. Measured false alarm rate on public prose: docs/model/PATCH7_EVAL.md. Tier H."""
+does not prove a real secret: examples in docs match too. Measured false alarm rate on public prose: docs/model/INJECAGENT_EVAL.md. Tier H."""
 from __future__ import annotations
 
 import re

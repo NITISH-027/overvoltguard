@@ -26,7 +26,7 @@ AREAS = OrderedDict([
     ("Directory", ["T-DIR", "X-DIR"]),
     ("Evidence", ["T-ATT", "T-TWIN", "T-WIT", "T-PNL", "X-PNL", "X-VER"]),
     ("Scenes", ["T-SCN", "X-SC", "X-SC2"]),
-    ("Trained model", ["X-MDL", "X-AGT", "X-ARN", "X-AXR", "X-SHP", "X-INJ", "X-WIN"]),
+    ("Trained model", ["X-MDL", "X-AGT", "X-ARN", "X-AXR", "X-SHP", "X-INJ", "X-WIN", "X-CTR"]),
 ])
 
 

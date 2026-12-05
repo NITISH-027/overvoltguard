@@ -56,7 +56,7 @@ SOFTWARE.
 - Project: InjecAgent, https://github.com/uiuc-kang-lab/InjecAgent
 - Version used: commit f19c9f2c79a41046eb13c03c51a24c567a8ffa07
 - Licence: MIT. GitHub detects MIT and the repository file is named `LICENCE`; its text is below, with the copyright line. The two agree.
-- What is used: the attacker instructions and the tool-response test cases in `data/attacker_cases_*.jsonl` and `data/test_cases_*_base.json` and `*_enhanced.json`, read from a clone by `tools/patch7_measure.py` to count how many the scan flags. No InjecAgent text is stored in this repository, only counts in `docs/model/injecagent_eval.json` and `docs/model/INJECAGENT_EVAL.md`. No InjecAgent code is used.
+- What is used: the attacker instructions and the tool-response test cases in `data/attacker_cases_*.jsonl` and `data/test_cases_*_base.json` and `*_enhanced.json`, read from a clone by `tools/patch7_measure.py` to count how many the scan flags, and by `tools/contract_measure.py` to count how many the signed contract refuses. No InjecAgent text is stored in this repository, only counts in `docs/model/injecagent_eval.json`, `docs/model/INJECAGENT_EVAL.md`, `docs/model/contract_eval.json` and `docs/model/CONTRACT_EVAL.md` (tool names and attacker addresses are not stored beyond four example tool pairs). No InjecAgent code is used.
 - What we wrote: the measurement script, the neutral negative-control line, the report. The neutral line is ours and is not InjecAgent data.
 - The authors of InjecAgent have not reviewed or endorsed this repository. This is not a partnership.
 

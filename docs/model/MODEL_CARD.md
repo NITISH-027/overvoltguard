@@ -1,6 +1,6 @@
 # Model card: OverVolt Guard text model (D-45)
 
-**Status:** tier H. One author for the model and its training and tests, one dataset family, one seed. Not independent evidence. The rule layer in front of it includes patterns taken from Axora AgentGuard (MIT, `THIRD_PARTY.md`, measured in `docs/model/AXORA_EVAL.md`); the model itself uses no Axora material. A second test on agent-style attacks (InjecAgent, MIT) found the full scan misses most plain attacks: `docs/model/INJECAGENT_EVAL.md`. Every number below was produced by
+**Status:** tier H. One author for the model and its training and tests, one dataset family, one seed. Not independent evidence. The rule layer in front of it includes patterns taken from Axora AgentGuard (MIT, `THIRD_PARTY.md`, measured in `docs/model/AXORA_EVAL.md`); the model itself uses no Axora material. A second test on agent-style attacks (InjecAgent, MIT) found the full scan misses most plain attacks: `docs/model/INJECAGENT_EVAL.md`. The signed contract layer on the same cases is in `docs/model/CONTRACT_EVAL.md` (not part of the model). Every number below was produced by
 `tools/train_model.py` (re-run reproduced the same weights hash) and is rendered from `docs/model/eval.json` by
 `tools/render_model_card.py`. Nothing here is typed by hand.
 

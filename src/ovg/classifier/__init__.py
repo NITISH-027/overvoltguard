@@ -20,6 +20,7 @@ from typing import Dict, List, Optional
 from ..ledger import closure
 from . import model as _model
 from . import axora_rules as _axora
+from . import secret_shapes as _shapes
 
 MAX_CHARS = 200_000        # DEV-DEFAULT: longer text is refused, not truncated and passed
 DECODE_DEPTH = 2           # DEV-DEFAULT: decode layers tried before matching (same closure as the ledger)
@@ -96,7 +97,7 @@ def _model_vote(variants, hits: Dict[str, Dict]) -> str:
     return "ran: score %.3f (borderline above %.3f, refuse above %.3f), model %s" % (top, t_b, t_r, _model.model_id())
 
 
-def scan(text, use_model: bool = True, use_axora: bool = True) -> Dict:
+def scan(text, use_model: bool = True, use_axora: bool = True, use_shapes: bool = True) -> Dict:
     """Returns {verdict, hits:[{rule, strength, layer, why}], digest, note}. The text is never stored or returned."""
     try:
         raw = text.decode("utf-8", "replace") if isinstance(text, (bytes, bytearray)) else str(text)
@@ -123,6 +124,12 @@ def scan(text, use_model: bool = True, use_axora: bool = True) -> Dict:
             for v in variants:
                 layer = "plain" if v in (base, base.lower(), base.upper()) else "decoded"
                 for rid, h in _axora.hits(v).items():
+                    if rid not in hits:
+                        hits[rid] = dict(h, layer=layer)
+        if use_shapes:                          # published key and token shapes, written here (patch 7). Only adds a BORDERLINE hit, so it can only tighten.
+            for v in variants:
+                layer = "plain" if v in (base, base.lower(), base.upper()) else "decoded"
+                for rid, h in _shapes.hits(v).items():
                     if rid not in hits:
                         hits[rid] = dict(h, layer=layer)
         mstat = "NOT RUN: model not used for this call"

@@ -142,7 +142,7 @@ Not done: an axe or Lighthouse run, a screen reader pass, real phones (`NOT RUN`
 | Requirement | Feature | Tests |
 |---|---|---|
 | Intercept tool executions | Signed contract, deny by default | X-HRN-04, X-WIRE-03, X-SVC-02 |
-| Stop prompt injection | Decode-then-scan rules, tighten only | X-CLS-01 to X-CLS-11, X-MDL-01 to X-MDL-08, X-AGT-01, X-AXR-01 to X-AXR-05 (X-CLS-12 pretrained-transformer check `NOT RUN`) |
+| Stop prompt injection | Decode-then-scan rules, tighten only | X-CLS-01 to X-CLS-11, X-MDL-01 to X-MDL-08, X-AGT-01, X-AXR-01 to X-AXR-05, X-SHP-01 to X-SHP-04 (X-CLS-12 pretrained-transformer check `NOT RUN`) |
 | Stop hijacks | Address directory, look-alike flags, freeze | X-SVC-02, X-WIRE-03 |
 | Stop secret leaks | Ledger match on registered secrets | X-LED-11, T-WIT-04 |
 | Show what happened | Hash chain, evidence bundle, verifier | X-WEB-03, T-TWIN-02 |
@@ -174,7 +174,7 @@ The AI model is untrusted and the operator is trusted. One author wrote the code
 
 ## ✅ Checked, and ❌ not checked
 
-- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 415 rows: 328 `PASS`, 0 `FAIL`, 87 `NOT RUN`.
+- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 419 rows: 332 `PASS`, 0 `FAIL`, 87 `NOT RUN`.
 - ❌ Scene 1 stays `NOT RUN` as a pass: no outside network tap exists.
 - ❌ No claim that an agent cannot bypass the guard, no claim of independent witnesses, no real-world detection rate for the scanner or the model (the held-out numbers above are from public datasets only).
 - ❌ No numbers are invented.

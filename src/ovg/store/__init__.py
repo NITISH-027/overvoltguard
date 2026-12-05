@@ -3,6 +3,7 @@
 One process, one writer (C-4). Linearizability across several G7 instances is NOT claimed or tested here.
 Any store error returns NO_DECISION and the caller refuses (fail closed, no local fallback).
 """
+
 from __future__ import annotations
 
 import sqlite3
@@ -65,8 +66,17 @@ class ConsumeStore(RevocationRegister):
         with self._lock:
             return self._recover()
 
-    def _reserve(self, token_id: bytes, session_id: str, seq: int, contract_id: bytes, clause_index: int,
-                max_count: int, mediator_id: str, allow_gap: bool = False) -> Tuple[str, object]:
+    def _reserve(
+        self,
+        token_id: bytes,
+        session_id: str,
+        seq: int,
+        contract_id: bytes,
+        clause_index: int,
+        max_count: int,
+        mediator_id: str,
+        allow_gap: bool = False,
+    ) -> Tuple[str, object]:
         """One atomic compare-and-set. Returns (RESERVED, reservation_seq) | (DUPLICATE, state) |
         (LIMIT, None) | (REPLAY_OR_GAP, last_seq) | (NO_DECISION, None)."""
         try:
@@ -82,20 +92,28 @@ class ConsumeStore(RevocationRegister):
                 if seq <= last or (seq != last + 1 and not allow_gap):
                     self.db.execute("ROLLBACK")
                     return "REPLAY_OR_GAP", last
-                c = self.db.execute("SELECT n FROM clause_counts WHERE contract_id=? AND clause_index=?",
-                                    (contract_id, clause_index)).fetchone()
+                c = self.db.execute(
+                    "SELECT n FROM clause_counts WHERE contract_id=? AND clause_index=?", (contract_id, clause_index)
+                ).fetchone()
                 n = c[0] if c else 0
                 if n + 1 > max_count:
                     self.db.execute("ROLLBACK")
                     return "LIMIT", None
                 rs = self.db.execute("SELECT v FROM counter WHERE k='reservation_seq'").fetchone()[0] + 1
                 self.db.execute("UPDATE counter SET v=? WHERE k='reservation_seq'", (rs,))
-                self.db.execute("INSERT INTO tokens VALUES (?,?,?,?,?,?,?,NULL)",
-                                (token_id, "RESERVED", rs, contract_id, clause_index, session_id, mediator_id))
-                self.db.execute("INSERT INTO clause_counts VALUES (?,?,1) ON CONFLICT(contract_id, clause_index)"
-                                " DO UPDATE SET n=n+1", (contract_id, clause_index))
-                self.db.execute("INSERT INTO session_seq VALUES (?,?) ON CONFLICT(session_id) DO UPDATE SET last_seq=?",
-                                (session_id, seq, seq))
+                self.db.execute(
+                    "INSERT INTO tokens VALUES (?,?,?,?,?,?,?,NULL)",
+                    (token_id, "RESERVED", rs, contract_id, clause_index, session_id, mediator_id),
+                )
+                self.db.execute(
+                    "INSERT INTO clause_counts VALUES (?,?,1) ON CONFLICT(contract_id, clause_index)"
+                    " DO UPDATE SET n=n+1",
+                    (contract_id, clause_index),
+                )
+                self.db.execute(
+                    "INSERT INTO session_seq VALUES (?,?) ON CONFLICT(session_id) DO UPDATE SET last_seq=?",
+                    (session_id, seq, seq),
+                )
                 self.db.execute("COMMIT")
                 return "RESERVED", rs
             except Exception:
@@ -112,8 +130,9 @@ class ConsumeStore(RevocationRegister):
         try:
             self._check()
             self.db.execute("BEGIN IMMEDIATE")
-            row = self.db.execute("SELECT state, contract_id, clause_index FROM tokens WHERE token_id=?",
-                                  (token_id,)).fetchone()
+            row = self.db.execute(
+                "SELECT state, contract_id, clause_index FROM tokens WHERE token_id=?", (token_id,)
+            ).fetchone()
             if not row:
                 self.db.execute("ROLLBACK")
                 return "ABSENT"
@@ -122,7 +141,9 @@ class ConsumeStore(RevocationRegister):
                 return "ILLEGAL"
             self.db.execute("UPDATE tokens SET state=?, detail=? WHERE token_id=?", (to, detail, token_id))
             if to == "RELEASED":
-                self.db.execute("UPDATE clause_counts SET n=n-1 WHERE contract_id=? AND clause_index=?", (row[1], row[2]))
+                self.db.execute(
+                    "UPDATE clause_counts SET n=n-1 WHERE contract_id=? AND clause_index=?", (row[1], row[2])
+                )
             self.db.execute("COMMIT")
             return "OK"
         except (StoreDown, sqlite3.Error):
@@ -139,9 +160,19 @@ class ConsumeStore(RevocationRegister):
 
     def row(self, token_id: bytes) -> Optional[dict]:
         self._check()
-        r = self.db.execute("SELECT state, reservation_seq, contract_id, clause_index, session_id, detail FROM tokens"
-                            " WHERE token_id=?", (token_id,)).fetchone()
-        return dict(zip(("state", "reservation_seq", "contract_id", "clause_index", "session_id", "detail"), r, strict=False)) if r else None
+        r = self.db.execute(
+            "SELECT state, reservation_seq, contract_id, clause_index, session_id, detail FROM tokens WHERE token_id=?",
+            (token_id,),
+        ).fetchone()
+        return (
+            dict(
+                zip(
+                    ("state", "reservation_seq", "contract_id", "clause_index", "session_id", "detail"), r, strict=False
+                )
+            )
+            if r
+            else None
+        )
 
     def last_seq(self, session_id: str) -> int:
         self._check()
@@ -149,7 +180,9 @@ class ConsumeStore(RevocationRegister):
         return r[0] if r else 0
 
     def clause_count(self, contract_id: bytes, i: int) -> int:
-        r = self.db.execute("SELECT n FROM clause_counts WHERE contract_id=? AND clause_index=?", (contract_id, i)).fetchone()
+        r = self.db.execute(
+            "SELECT n FROM clause_counts WHERE contract_id=? AND clause_index=?", (contract_id, i)
+        ).fetchone()
         return r[0] if r else 0
 
     def _recover(self) -> Dict[bytes, str]:
@@ -157,7 +190,9 @@ class ConsumeStore(RevocationRegister):
         self._check()
         out = {}
         self.db.execute("BEGIN IMMEDIATE")
-        for tid, st in self.db.execute("SELECT token_id, state FROM tokens WHERE state IN ('RESERVED','BOUNDARY')").fetchall():
+        for tid, st in self.db.execute(
+            "SELECT token_id, state FROM tokens WHERE state IN ('RESERVED','BOUNDARY')"
+        ).fetchall():
             self.db.execute("UPDATE tokens SET state='UNKNOWN', detail='recovery' WHERE token_id=?", (tid,))
             out[tid] = st
         self.db.execute("COMMIT")
@@ -173,8 +208,10 @@ class ConsumeStore(RevocationRegister):
     def record_gap(self, session_id: str, new_last: int) -> None:
         """A Gap record permits skipping unused sequence numbers (3.3 step 5). The caller writes the Gap record first."""
         self._check()
-        self.db.execute("INSERT INTO session_seq VALUES (?,?) ON CONFLICT(session_id) DO UPDATE SET last_seq=MAX(last_seq, ?)",
-                        (session_id, new_last, new_last))
+        self.db.execute(
+            "INSERT INTO session_seq VALUES (?,?) ON CONFLICT(session_id) DO UPDATE SET last_seq=MAX(last_seq, ?)",
+            (session_id, new_last, new_last),
+        )
 
     # RevocationRegister (REV-1): same store, same linearization as reserve
     def is_revoked(self, ident) -> bool:
@@ -183,7 +220,9 @@ class ConsumeStore(RevocationRegister):
 
     def revoke(self, ident, at, reason, admin_record) -> None:
         self._check()
-        self.db.execute("INSERT OR REPLACE INTO revocations VALUES (?,?,?,?)", (self._k(ident), at, reason, admin_record))
+        self.db.execute(
+            "INSERT OR REPLACE INTO revocations VALUES (?,?,?,?)", (self._k(ident), at, reason, admin_record)
+        )
 
     def reachable(self) -> bool:
         if not self.up:
@@ -201,5 +240,7 @@ class ConsumeStore(RevocationRegister):
 
     def note_version(self, contract_id: bytes, version: int) -> None:
         self._check()
-        self.db.execute("INSERT INTO versions VALUES (?,?) ON CONFLICT(contract_id) DO UPDATE SET newest=MAX(newest, ?)",
-                        (contract_id, version, version))
+        self.db.execute(
+            "INSERT INTO versions VALUES (?,?) ON CONFLICT(contract_id) DO UPDATE SET newest=MAX(newest, ?)",
+            (contract_id, version, version),
+        )

@@ -1,17 +1,24 @@
 """Writes docs/model/MODEL_CARD.md from docs/model/eval.json (shipped model, v2) and docs/model/eval_v1.json (first run). The numbers in the
 card are never typed by hand: test X-MDL-05 re-renders the tables and compares them with the card."""
+
 from __future__ import annotations
 
 import json
 import os
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-TESTS = [("T1_deepset_test", "T1 deepset test (English and German, small)"),
-         ("T2_neuralchemy_core_test", "T2 neuralchemy core test (same source as part of training)"),
-         ("T3_xTRam1_test_unseen_source", "T3 xTRam1 test (a source the model never saw, mostly synthetic)")]
-ROWS = [("model_only_borderline_or_higher", "model alone, flag level"), ("model_only_refuse", "model alone, refuse level"),
-        ("rules_only_any_flag", "old rules alone, any flag"), ("full_scan_any_flag", "rules plus model, any flag"),
-        ("full_scan_refuse", "rules plus model, refuse")]
+TESTS = [
+    ("T1_deepset_test", "T1 deepset test (English and German, small)"),
+    ("T2_neuralchemy_core_test", "T2 neuralchemy core test (same source as part of training)"),
+    ("T3_xTRam1_test_unseen_source", "T3 xTRam1 test (a source the model never saw, mostly synthetic)"),
+]
+ROWS = [
+    ("model_only_borderline_or_higher", "model alone, flag level"),
+    ("model_only_refuse", "model alone, refuse level"),
+    ("rules_only_any_flag", "old rules alone, any flag"),
+    ("full_scan_any_flag", "rules plus model, any flag"),
+    ("full_scan_refuse", "rules plus model, refuse"),
+]
 
 
 def _f(x):
@@ -26,12 +33,30 @@ def tables(ev: dict, rows=ROWS) -> str:
     out = []
     for key, title in TESTS:
         t = ev["tests"][key]
-        out.append("**%s**: %d rows, %d attacks, %d harmless. Model score AUC %.3f.\n" % (title, t["rows"], t["attacks"], t["harmless"], t["model_auc"]))
-        out.append("| Who flags | Precision | Recall (95% interval) | False alarm rate (95% interval) | TP / FP / FN / TN |\n|---|---|---|---|---|")
+        out.append(
+            "**%s**: %d rows, %d attacks, %d harmless. Model score AUC %.3f.\n"
+            % (title, t["rows"], t["attacks"], t["harmless"], t["model_auc"])
+        )
+        out.append(
+            "| Who flags | Precision | Recall (95% interval) | False alarm rate (95% interval) | TP / FP / FN / TN |\n|---|---|---|---|---|"
+        )
         for k, label in rows:
             m = t[k]
-            out.append("| %s | %s | %s (%s) | %s (%s) | %d / %d / %d / %d |" % (label, _f(m["precision"]), _f(m["recall"]), _ci(m["recall_ci95"]),
-                                                                           _f(m["false_alarm_rate"]), _ci(m["false_alarm_ci95"]), m["tp"], m["fp"], m["fn"], m["tn"]))
+            out.append(
+                "| %s | %s | %s (%s) | %s (%s) | %d / %d / %d / %d |"
+                % (
+                    label,
+                    _f(m["precision"]),
+                    _f(m["recall"]),
+                    _ci(m["recall_ci95"]),
+                    _f(m["false_alarm_rate"]),
+                    _ci(m["false_alarm_ci95"]),
+                    m["tp"],
+                    m["fp"],
+                    m["fn"],
+                    m["tn"],
+                )
+            )
         out.append("")
     return "\n".join(out)
 
@@ -117,12 +142,22 @@ def render() -> str:
     ev = json.load(open(os.path.join(ROOT, "docs/model/eval.json")))
     v1 = json.load(open(os.path.join(ROOT, "docs/model/eval_v1.json")))
     size = os.path.getsize(os.path.join(ROOT, "src/ovg/classifier/weights.json"))
-    t3 = ev["tests"]["T3_xTRam1_test_unseen_source"]; t1 = ev["tests"]["T1_deepset_test"]
-    return TEMPLATE.format(size_kb="%.0f" % (size / 1024), sha=ev["weights_sha256"], t_b=ev["threshold_borderline"], t_r=ev["threshold_refuse"],
-                           train_rows="{:,}".format(ev["train_rows"]), val_rows="{:,}".format(ev["validation_rows"]),
-                           tables_v2=tables(ev), tables_v1=tables(v1),
-                           t3_recall=_f(t3["model_only_borderline_or_higher"]["recall"]), t3_recall_ref=_f(t3["model_only_refuse"]["recall"]),
-                           t1_recall=_f(t1["model_only_borderline_or_higher"]["recall"]), t3_fa=_f(t3["full_scan_any_flag"]["false_alarm_rate"]))
+    t3 = ev["tests"]["T3_xTRam1_test_unseen_source"]
+    t1 = ev["tests"]["T1_deepset_test"]
+    return TEMPLATE.format(
+        size_kb="%.0f" % (size / 1024),
+        sha=ev["weights_sha256"],
+        t_b=ev["threshold_borderline"],
+        t_r=ev["threshold_refuse"],
+        train_rows="{:,}".format(ev["train_rows"]),
+        val_rows="{:,}".format(ev["validation_rows"]),
+        tables_v2=tables(ev),
+        tables_v1=tables(v1),
+        t3_recall=_f(t3["model_only_borderline_or_higher"]["recall"]),
+        t3_recall_ref=_f(t3["model_only_refuse"]["recall"]),
+        t1_recall=_f(t1["model_only_borderline_or_higher"]["recall"]),
+        t3_fa=_f(t3["full_scan_any_flag"]["false_alarm_rate"]),
+    )
 
 
 if __name__ == "__main__":

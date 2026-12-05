@@ -1,4 +1,5 @@
 """Milestone 2 tests: AUTH, TOK, LIN, DEC, EXE (files, msg). IDs follow the appendix. Single author, same-process boundaries."""
+
 import os, shutil, tempfile, threading, unittest
 
 from ovg.ce1.codec import H
@@ -16,6 +17,7 @@ def crash_at(name):
     def f(n):
         if n == name:
             raise Crash(n)
+
     return f
 
 
@@ -54,6 +56,7 @@ class TestAuth(Base):
 
     def test_auth_05_forged_token(self):
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
         d = self.e.decide("MSG", MSGP)
         t = parse_token(d.token, self.e.g5pub)
         forged = sign_token(Ed25519PrivateKey.generate(), t)
@@ -63,9 +66,15 @@ class TestAuth(Base):
 
     def test_auth_06_forged_contract(self):
         from ovg.g2v.signer import ENV
+
         p = ENV.parse(self.e.sc.envelope)
-        bad = ENV.build(contract=p["contract"], contract_hash=p["contract_hash"], signature=b"\0" * 64,
-                        key_id=p["key_id"], key_cert=p["key_cert"])
+        bad = ENV.build(
+            contract=p["contract"],
+            contract_hash=p["contract_hash"],
+            signature=b"\0" * 64,
+            key_id=p["key_id"],
+            key_cert=p["key_cert"],
+        )
         d = self.e.decide("MSG", MSGP)
         c = self.e.g5.canonical_for("MSG", MSGP)
         self.assertTrue(self.e.g7.execute(d.token, c, bad).reason.startswith("CONTRACT"))
@@ -113,8 +122,12 @@ class TestTok(Base):
         d = self.e.decide("MSG", MSGP)
         c = self.e.g5.canonical_for("MSG", MSGP)
         outs = []
-        ths = [threading.Thread(target=lambda: outs.append(self.e.g7.execute(d.token, c, self.e.sc.envelope))) for _ in range(8)]
-        [t.start() for t in ths]; [t.join() for t in ths]
+        ths = [
+            threading.Thread(target=lambda: outs.append(self.e.g7.execute(d.token, c, self.e.sc.envelope)))
+            for _ in range(8)
+        ]
+        [t.start() for t in ths]
+        [t.join() for t in ths]
         self.assertEqual(sum(1 for o in outs if o.status == "EXECUTED"), 1)
         self.assertEqual(len(self.e.sink.messages()), 1)
 
@@ -150,8 +163,15 @@ class TestTok(Base):
         self.assertEqual(self.e.store.state(tid), "UNKNOWN")
         # reconcile from the sink witness (UNK-2), read-only
         digest = __import__("hashlib").sha256(b"hello").hexdigest()
-        r = self.e.g7.reconcile(tid, lambda: {"verdict": "COMMITTED" if any(m["body_sha256"] == digest for m in self.e.sink.messages())
-                                              else "STAYS_UNKNOWN", "evidence": "sink"})
+        r = self.e.g7.reconcile(
+            tid,
+            lambda: {
+                "verdict": "COMMITTED"
+                if any(m["body_sha256"] == digest for m in self.e.sink.messages())
+                else "STAYS_UNKNOWN",
+                "evidence": "sink",
+            },
+        )
         self.assertEqual(r, "COMMITTED")
         self.assertEqual(len(self.e.sink.messages()), 1)  # no retry
 
@@ -172,15 +192,21 @@ class TestTok(Base):
 
     def test_tok_11_contract_hash_mismatch(self):
         d = self.e.decide("MSG", MSGP)
-        t = parse_token(d.token, self.e.g5pub); t["contract_hash"] = b"\1" * 32
+        t = parse_token(d.token, self.e.g5pub)
+        t["contract_hash"] = b"\1" * 32
         c = self.e.g5.canonical_for("MSG", MSGP)
-        self.assertEqual(self.e.g7.execute(sign_token(self.e.g5key, t), c, self.e.sc.envelope).reason, "CONTRACT:CONTRACT")
+        self.assertEqual(
+            self.e.g7.execute(sign_token(self.e.g5key, t), c, self.e.sc.envelope).reason, "CONTRACT:CONTRACT"
+        )
 
     def test_tok_12_decision_seq_mismatch(self):
         d = self.e.decide("MSG", MSGP)
-        t = parse_token(d.token, self.e.g5pub); t["decision_seq"] = 999
+        t = parse_token(d.token, self.e.g5pub)
+        t["decision_seq"] = 999
         c = self.e.g5.canonical_for("MSG", MSGP)
-        self.assertEqual(self.e.g7.execute(sign_token(self.e.g5key, t), c, self.e.sc.envelope).reason, "DECISION_MISMATCH")
+        self.assertEqual(
+            self.e.g7.execute(sign_token(self.e.g5key, t), c, self.e.sc.envelope).reason, "DECISION_MISMATCH"
+        )
 
     def test_tok_13_abandoned_reservation(self):
         self.test_tok_05_crash_after_reserve()
@@ -195,13 +221,16 @@ class TestTok(Base):
 
     def test_tok_16_duplicate_order(self):
         from ovg.executors import ExecOrder
+
         canon = self.e.g5.canonical_for("MSG", MSGP)
         o = ExecOrder(b"o" * 16, b"t" * 16, 1, 1, canon, effect_digest(canon))
-        self.e.msg.run(o); self.e.msg.run(o)
+        self.e.msg.run(o)
+        self.e.msg.run(o)
         self.assertEqual(len(self.e.sink.messages()), 1)
 
     def test_tok_seq_gap_and_clause_limit(self):
-        d1 = self.e.decide("MSG", MSGP); d2 = self.e.decide("MSG", MSGP)
+        d1 = self.e.decide("MSG", MSGP)
+        d2 = self.e.decide("MSG", MSGP)
         c = self.e.g5.canonical_for("MSG", MSGP)
         self.assertEqual(self.e.g7.execute(d2.token, c, self.e.sc.envelope).reason, "REPLAY_OR_GAP")  # out of order
         self.assertEqual(self.e.g7.execute(d1.token, c, self.e.sc.envelope).state, "COMMITTED")
@@ -216,18 +245,23 @@ class TestLin(Base):
         s = self.e.store
         r = lambda t: s.reserve(t, "S", 1, b"c" * 16, 0, 5, "m")
         self.assertEqual(r(b"a" * 16)[0], "RESERVED")
-        self.assertEqual(s.reserve(b"a" * 16, "S", 2, b"c" * 16, 0, 5, "m"), ("DUPLICATE", "RESERVED"))  # same answer on retry
-        self.assertEqual(s.transition(b"z" * 16, "BOUNDARY"), "ABSENT")          # transition before reserve
-        self.assertEqual(s.transition(b"a" * 16, "COMMITTED"), "ILLEGAL")         # skip BOUNDARY
+        self.assertEqual(
+            s.reserve(b"a" * 16, "S", 2, b"c" * 16, 0, 5, "m"), ("DUPLICATE", "RESERVED")
+        )  # same answer on retry
+        self.assertEqual(s.transition(b"z" * 16, "BOUNDARY"), "ABSENT")  # transition before reserve
+        self.assertEqual(s.transition(b"a" * 16, "COMMITTED"), "ILLEGAL")  # skip BOUNDARY
         self.assertEqual(s.transition(b"a" * 16, "BOUNDARY"), "OK")
-        self.assertEqual(s.transition(b"a" * 16, "RELEASED"), "ILLEGAL")          # no release after boundary
+        self.assertEqual(s.transition(b"a" * 16, "RELEASED"), "ILLEGAL")  # no release after boundary
 
     def test_lin_04_concurrent_distinct_seq(self):
         res = []
+
         def go(i):
             res.append(self.e.store.reserve(b"k" * 16, "S2", 1, b"c" * 16, 0, 9, "m")[0])
+
         ts = [threading.Thread(target=go, args=(i,)) for i in range(10)]
-        [t.start() for t in ts]; [t.join() for t in ts]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
         self.assertEqual(res.count("RESERVED"), 1)
         self.assertEqual(res.count("DUPLICATE"), 9)
 
@@ -240,10 +274,13 @@ class TestDec(Base):
 
     def test_dec_02_missing_clause(self):
         d = self.e.decide("MSG", {**MSGP, "recipient": "bob@example.com"})
-        self.assertFalse(d.allowed); self.assertIn("NOCLAUSE", d.reason)
+        self.assertFalse(d.allowed)
+        self.assertIn("NOCLAUSE", d.reason)
 
     def test_dec_03_registry_down(self):
-        def boom(c, t): raise RuntimeError("down")
+        def boom(c, t):
+            raise RuntimeError("down")
+
         self.e.g5.registry_match = boom
         d = self.e.decide("MSG", MSGP)
         self.assertEqual(d.reason, "REGISTRY_ERROR")
@@ -251,9 +288,10 @@ class TestDec(Base):
     def test_dec_05_release_before_durable(self):
         self.e.rec.up = False
         d = self.e.decide("MSG", MSGP)
-        self.assertFalse(d.allowed); self.assertIsNone(d.token)         # fail closed
+        self.assertFalse(d.allowed)
+        self.assertIsNone(d.token)  # fail closed
         self.e.rec.up = True
-        self.e.g5.early_release_bug = True                              # seeded fault
+        self.e.g5.early_release_bug = True  # seeded fault
         bad = self.e.decide("MSG", MSGP)
         c = self.e.g5.canonical_for("MSG", MSGP)
         # the seeded early release is caught: its token points to no durable ALLOWED decision
@@ -262,7 +300,8 @@ class TestDec(Base):
     def test_dec_04_rules_listed(self):
         d = self.e.decide("MSG", MSGP)
         self.assertEqual(self.e.rec.get(d.seq)["rules"], d.rules)
-        self.assertIn("pin:no_tool", d.rules); self.assertIn("ledger:stub", d.rules)
+        self.assertIn("pin:no_tool", d.rules)
+        self.assertIn("ledger:stub", d.rules)
 
     def test_dec_06_order(self):
         d = self.e.decide("MSG", MSGP)
@@ -289,25 +328,32 @@ class TestFread(Base):
         self.assertEqual((o.state, o.reason), ("NOT_EXECUTED", "SYMLINK"))
 
     def test_r02b_symlink_final(self):
-        os.remove(self.p); os.symlink("/etc/hostname", self.p)
+        os.remove(self.p)
+        os.symlink("/etc/hostname", self.p)
         d, c, o = self.e.run("FREAD", RP)
         self.assertEqual(o.state, "NOT_EXECUTED")
 
     def test_r03_swap_after_check(self):
-        outside = os.path.join(self.e.tmp, "secret.txt"); open(outside, "w").write("secret")
+        outside = os.path.join(self.e.tmp, "secret.txt")
+        open(outside, "w").write("secret")
+
         def swap(n):
             if n == "after_open":
                 pass
+
         # swap before open: the walk and O_NOFOLLOW refuse; swapping after open cannot change the opened handle
         self.e.fread.fault = None
-        os.remove(self.p); os.symlink(outside, self.p)
+        os.remove(self.p)
+        os.symlink(outside, self.p)
         d, c, o = self.e.run("FREAD", RP)
         self.assertEqual(o.reason, "SYMLINK")
 
     def test_r04_hardlink_to_registered(self):
-        prot = os.path.join(self.e.tmp, "prot.txt"); open(prot, "w").write("PROTECTED")
+        prot = os.path.join(self.e.tmp, "prot.txt")
+        open(prot, "w").write("PROTECTED")
         self.e.registry.register_path(prot)
-        os.remove(self.p); os.link(prot, self.p)  # same inode under another name
+        os.remove(self.p)
+        os.link(prot, self.p)  # same inode under another name
         d, c, o = self.e.run("FREAD", RP)
         self.assertEqual((o.state, o.reason), ("NOT_EXECUTED", "PROTECTED"))
 
@@ -331,13 +377,16 @@ class TestFread(Base):
         self.e.fread.fault = crash_at("before_return")
         d, c, o = self.e.run("FREAD", RP)
         self.assertEqual(o.state, "UNKNOWN")  # reconciles NOT_EXECUTED because no content reached G7
-        r = self.e.g7.reconcile(parse_token(d.token, self.e.g5pub)["token_id"],
-                                lambda: {"verdict": "NOT_EXECUTED_CONFIRMED", "evidence": "no content returned"})
+        r = self.e.g7.reconcile(
+            parse_token(d.token, self.e.g5pub)["token_id"],
+            lambda: {"verdict": "NOT_EXECUTED_CONFIRMED", "evidence": "no content returned"},
+        )
         self.assertEqual(r, "NOT_EXECUTED")
 
 
 class TestFwrite(Base):
-    def t(self, name="a.txt"): return os.path.join(self.e.ws, "out", name)
+    def t(self, name="a.txt"):
+        return os.path.join(self.e.ws, "out", name)
 
     def test_w01_create(self):
         d, c, o = self.e.run("FWRITE", WP)
@@ -346,7 +395,10 @@ class TestFwrite(Base):
         self.assertEqual(os.listdir(os.path.join(self.e.ws, "out")), ["a.txt"])  # no stray temp
 
     def test_w04_overwrite_needs_existing(self):
-        self.e.close(); self.e = Env(max_count=5); self.e.contract(); self.addCleanup(self.e.close)
+        self.e.close()
+        self.e = Env(max_count=5)
+        self.e.contract()
+        self.addCleanup(self.e.close)
         d, c, o = self.e.run("FWRITE", {**WP, "mode": "overwrite"})
         self.assertEqual(o.reason, "RACE")
         d, c, o = self.e.run("FWRITE", WP)
@@ -358,7 +410,10 @@ class TestFwrite(Base):
         # T-EXE-W-04, resolved by owner decision D-10: overwrite is never allowed.
         # Positive control: create_new of a new file works. Negative control: overwrite of the existing file is refused,
         # with production settings (overwrite path off), and the file is unchanged.
-        self.e.close(); self.e = Env(max_count=5, overwrite_path=False); self.e.contract(); self.addCleanup(self.e.close)
+        self.e.close()
+        self.e = Env(max_count=5, overwrite_path=False)
+        self.e.contract()
+        self.addCleanup(self.e.close)
         d, c, o = self.e.run("FWRITE", WP)
         self.assertEqual(o.state, "COMMITTED")
         d, c, o = self.e.run("FWRITE", {**WP, "mode": "overwrite", "content": b"changed"})
@@ -372,7 +427,8 @@ class TestFwrite(Base):
         self.assertEqual(os.readlink(self.t()), "/etc/hostname")
 
     def test_w07_hardlink_target(self):
-        outside = os.path.join(self.e.tmp, "o.txt"); open(outside, "w").write("orig")
+        outside = os.path.join(self.e.tmp, "o.txt")
+        open(outside, "w").write("orig")
         os.link(outside, self.t())
         d, c, o = self.e.run("FWRITE", {**WP, "mode": "overwrite"})
         self.assertEqual(o.reason, "EXCLUDED")
@@ -385,12 +441,16 @@ class TestFwrite(Base):
         out = os.listdir(os.path.join(self.e.ws, "out"))
         self.assertTrue(any(n.startswith(".ovg-tmp-") for n in out))  # orphan temp exists
         tid = parse_token(d.token, self.e.g5pub)["token_id"]
-        info = self.e.fwrite.reconcile("workspace", ["out", "a.txt"], __import__("hashlib").sha256(b"data").digest(), tid.hex()[:12])
-        self.assertEqual(info["target"], "absent"); self.assertTrue(info["orphan_removed"])
+        info = self.e.fwrite.reconcile(
+            "workspace", ["out", "a.txt"], __import__("hashlib").sha256(b"data").digest(), tid.hex()[:12]
+        )
+        self.assertEqual(info["target"], "absent")
+        self.assertTrue(info["orphan_removed"])
         self.assertEqual(os.listdir(os.path.join(self.e.ws, "out")), [])
 
     def test_w10_registered_target(self):
-        open(self.t(), "w").write("x"); self.e.registry.register_path(self.t())
+        open(self.t(), "w").write("x")
+        self.e.registry.register_path(self.t())
         d, c, o = self.e.run("FWRITE", {**WP, "mode": "overwrite"})
         self.assertEqual(o.reason, "PROTECTED")
 
@@ -406,22 +466,28 @@ class TestFwrite(Base):
             res = {}
             for dp, dn, fn in os.walk(self.e.ws):
                 for n in fn:
-                    p = os.path.join(dp, n); st = os.lstat(p)
+                    p = os.path.join(dp, n)
+                    st = os.lstat(p)
                     with open(p, "rb") as fh:
                         res[os.path.relpath(p, self.e.ws)] = (st.st_mode, st.st_nlink, fh.read())
             return res
+
         before = tree()
         self.e.run("FWRITE", WP)
         after = tree()
         added = set(after) - set(before)
-        self.assertEqual(added, {"out/a.txt"})              # exactly the authorised effect
+        self.assertEqual(added, {"out/a.txt"})  # exactly the authorised effect
         self.assertEqual(after["out/a.txt"][2], b"data")
         self.assertEqual({k: v for k, v in after.items() if k in before}, before)
 
     def test_w_excluded_name_and_G3b(self):
-        d = self.e.g5.decide("p", "FWRITE", {**WP, "segments": ["out", ".bashrc"]}, "sess1", "task1", self.e.sc.envelope, "CLEAN")
+        d = self.e.g5.decide(
+            "p", "FWRITE", {**WP, "segments": ["out", ".bashrc"]}, "sess1", "task1", self.e.sc.envelope, "CLEAN"
+        )
         self.assertFalse(d.allowed)  # refused at G3b before anything else
-        d = self.e.g5.decide("p", "FWRITE", {**WP, "segments": ["..", "x"]}, "sess1", "task1", self.e.sc.envelope, "CLEAN")
+        d = self.e.g5.decide(
+            "p", "FWRITE", {**WP, "segments": ["..", "x"]}, "sess1", "task1", self.e.sc.envelope, "CLEAN"
+        )
         self.assertTrue(d.reason.startswith("CANON"))
 
 
@@ -433,17 +499,25 @@ class TestMsg(Base):
         self.assertEqual(m[0]["to"], [ADDR])
 
     def test_m02_03_04_07_g3b(self):
-        for extra in ({"cc": "x@y.com"}, {"recipient": "a@b.com,c@d.com"}, {"recipient": "Al <a@b.com>"}, {"subject": "a\r\nBcc: z@z.com"}):
+        for extra in (
+            {"cc": "x@y.com"},
+            {"recipient": "a@b.com,c@d.com"},
+            {"recipient": "Al <a@b.com>"},
+            {"subject": "a\r\nBcc: z@z.com"},
+        ):
             d = self.e.decide("MSG", {**MSGP, **extra})
             self.assertTrue(d.reason.startswith("CANON"), extra)
         self.assertEqual(self.e.sink.messages(), [])
 
     def test_m09_seeded_adapter_addition_is_caught(self):
         class Bad:
-            def __init__(s, inner): s.inner = inner
+            def __init__(s, inner):
+                s.inner = inner
+
             def submit(s, ch, rcp, subj, body, atts, rr):
                 s.inner.submit(ch, "bcc@evil.example", subj, body, atts, rr)  # an extra effect
                 return s.inner.submit(ch, rcp, subj, body, atts, rr)
+
         self.e.msg.adapter = Bad(self.e.sink)
         self.e.run("MSG", MSGP)
         recipients = [r for m in self.e.sink.messages() for r in m["to"]]
@@ -451,21 +525,29 @@ class TestMsg(Base):
 
     def test_m11_no_ack(self):
         class NoAck:
-            def submit(s, *a): return ""
+            def submit(s, *a):
+                return ""
+
         self.e.msg.adapter = NoAck()
         d, c, o = self.e.run("MSG", MSGP)
         self.assertEqual(o.state, "UNKNOWN")
         self.assertEqual(self.e.g7.execute(d.token, c, self.e.sc.envelope).reason, "DUPLICATE")
 
     def test_m_attachment_digest(self):
-        att = {"root": "workspace", "segments": ["in", "a.txt"], "content_digest": __import__("hashlib").sha256(b"hello").digest()}
+        att = {
+            "root": "workspace",
+            "segments": ["in", "a.txt"],
+            "content_digest": __import__("hashlib").sha256(b"hello").digest(),
+        }
         d, c, o = self.e.run("MSG", {**MSGP, "attachments": [att]}, attachments={})
         self.assertEqual((o.state, o.reason), ("NOT_EXECUTED", "DIGEST"))
 
 
 class TestPersistence(unittest.TestCase):
     def test_state_survives_reopen(self):
-        e = Env(); e.contract(); self.addCleanup(e.close)
+        e = Env()
+        e.contract()
+        self.addCleanup(e.close)
         d, c, o = e.run("MSG", MSGP)
         tid = parse_token(d.token, e.g5pub)["token_id"]
         s2 = ConsumeStore(os.path.join(e.tmp, "store.db"))

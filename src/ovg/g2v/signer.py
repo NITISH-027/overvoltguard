@@ -2,6 +2,7 @@
 
 Keys created here are DEV keys: key ids start with "DEV-". No real credentials.
 """
+
 from __future__ import annotations
 
 import os
@@ -17,10 +18,14 @@ from ..ce1.schema import Schema
 from ..g3b import Config, canonicalise
 from . import contract as C
 
-ENV = Schema("OVC1/contract.signed", (("contract", "B"), ("contract_hash", "B"), ("signature", "B"),
-                                     ("key_id", "S"), ("key_cert", "B")))
-CERT = Schema("OVC1/keycert", (("key_id", "S"), ("pubkey", "B"), ("task_id", "S"),
-                              ("not_before", "T"), ("not_after", "T"), ("root_sig", "B")))
+ENV = Schema(
+    "OVC1/contract.signed",
+    (("contract", "B"), ("contract_hash", "B"), ("signature", "B"), ("key_id", "S"), ("key_cert", "B")),
+)
+CERT = Schema(
+    "OVC1/keycert",
+    (("key_id", "S"), ("pubkey", "B"), ("task_id", "S"), ("not_before", "T"), ("not_after", "T"), ("root_sig", "B")),
+)
 
 
 class Refusal(Exception):
@@ -52,11 +57,25 @@ class KeyStore:
         key = Ed25519PrivateKey.generate()
         key_id = "DEV-" + os.urandom(6).hex()
         self._task[key_id] = key
-        body = encode_record([("S", "OVC1/keycert.body"), ("S", key_id), ("B", _raw(key.public_key())),
-                              ("S", task_id), ("T", not_before), ("T", not_after)])
+        body = encode_record(
+            [
+                ("S", "OVC1/keycert.body"),
+                ("S", key_id),
+                ("B", _raw(key.public_key())),
+                ("S", task_id),
+                ("T", not_before),
+                ("T", not_after),
+            ]
+        )
         sig = self._root.sign(tagged("OVC1-KEYCERT", body))
-        cert = CERT.build(key_id=key_id, pubkey=_raw(key.public_key()), task_id=task_id,
-                          not_before=not_before, not_after=not_after, root_sig=sig)
+        cert = CERT.build(
+            key_id=key_id,
+            pubkey=_raw(key.public_key()),
+            task_id=task_id,
+            not_before=not_before,
+            not_after=not_after,
+            root_sig=sig,
+        )
         return key_id, cert
 
     def sign(self, key_id: str, data: bytes) -> bytes:
@@ -65,25 +84,45 @@ class KeyStore:
 
 class RevocationRegister:
     """Interface (2.9 REV-1). Must be linearizable with the consume store in later milestones."""
-    def is_revoked(self, ident: bytes | str) -> bool: raise NotImplementedError
-    def revoke(self, ident: bytes | str, at: int, reason: str, admin_record: str) -> None: raise NotImplementedError
-    def reachable(self) -> bool: raise NotImplementedError
-    def newest_version(self, contract_id: bytes) -> int: raise NotImplementedError
-    def note_version(self, contract_id: bytes, version: int) -> None: raise NotImplementedError
+
+    def is_revoked(self, ident: bytes | str) -> bool:
+        raise NotImplementedError
+
+    def revoke(self, ident: bytes | str, at: int, reason: str, admin_record: str) -> None:
+        raise NotImplementedError
+
+    def reachable(self) -> bool:
+        raise NotImplementedError
+
+    def newest_version(self, contract_id: bytes) -> int:
+        raise NotImplementedError
+
+    def note_version(self, contract_id: bytes, version: int) -> None:
+        raise NotImplementedError
 
 
 class MemoryRevocations(RevocationRegister):
     """In-memory only, for M1 tests. NOT durable. The durable register lives in the consume store (M2)."""
+
     def __init__(self):
         self._rev: Dict[object, tuple] = {}
         self._ver: Dict[bytes, int] = {}
         self.up = True
 
-    def is_revoked(self, ident): return ident in self._rev
-    def revoke(self, ident, at, reason, admin_record): self._rev[ident] = (at, reason, admin_record)
-    def reachable(self): return self.up
-    def newest_version(self, cid): return self._ver.get(cid, 0)
-    def note_version(self, cid, v): self._ver[cid] = max(self._ver.get(cid, 0), v)
+    def is_revoked(self, ident):
+        return ident in self._rev
+
+    def revoke(self, ident, at, reason, admin_record):
+        self._rev[ident] = (at, reason, admin_record)
+
+    def reachable(self):
+        return self.up
+
+    def newest_version(self, cid):
+        return self._ver.get(cid, 0)
+
+    def note_version(self, cid, v):
+        self._ver[cid] = max(self._ver.get(cid, 0), v)
 
 
 @dataclass
@@ -96,21 +135,28 @@ class SignedContract:
 @dataclass
 class Submission:
     """Structured submission as handed to G2v by H1. Every field is data, none is authority."""
-    channel_ok: bool                      # S-1: arrived via H1's channel with a valid host session
-    contract_bytes: bytes                 # built from the structured form
-    rendered_text: str                    # the plain words the user saw
+
+    channel_ok: bool  # S-1: arrived via H1's channel with a valid host session
+    contract_bytes: bytes  # built from the structured form
+    rendered_text: str  # the plain words the user saw
     device_sig_ok: Optional[bool] = None  # S-7 where supported; None = unsupported
     permitted_classes: Tuple[str, ...] = C.CLASSES
     task_end: int = 0
 
 
 class G2v:
-    def __init__(self, keys: KeyStore, cfg: Config, revocations: RevocationRegister,
-                 turn_store: Callable[[str], Optional[str]],
-                 registry_ok: Callable[[str, str], bool],
-                 lookalike_flagged: Callable[[str, str], bool],
-                 chain_ack: Callable[[dict], bool],
-                 p_ctr_max: Optional[int], now: Callable[[], int]):
+    def __init__(
+        self,
+        keys: KeyStore,
+        cfg: Config,
+        revocations: RevocationRegister,
+        turn_store: Callable[[str], Optional[str]],
+        registry_ok: Callable[[str, str], bool],
+        lookalike_flagged: Callable[[str, str], bool],
+        chain_ack: Callable[[dict], bool],
+        p_ctr_max: Optional[int],
+        now: Callable[[], int],
+    ):
         if p_ctr_max is None:
             raise Refusal("PARAM", "P-CTR-MAX not set; G2v will not sign")
         self.keys, self.cfg, self.rev = keys, cfg, revocations
@@ -151,21 +197,25 @@ class G2v:
         self._check_grounding(c)
         # S-4 rendering digest equals deterministic rendering, and the text the user saw
         want = H("OVC1-CONTRACT", C.render_text(c).encode("utf-8"))
-        if c["confirmation"]["rendered_text_digest"] != want or \
-                H("OVC1-CONTRACT", sub.rendered_text.encode("utf-8")) != want:
+        if (
+            c["confirmation"]["rendered_text_digest"] != want
+            or H("OVC1-CONTRACT", sub.rendered_text.encode("utf-8")) != want
+        ):
             raise Refusal("S4R", "rendered text digest mismatch")
         # registry or directory (appendix T-CTR-05) and lookalike flag (spec S-5)
         for cl in c["clauses"]:
             for t in cl["targets"]:
                 if cl["recipient_kind"] == "principal" and not self.registry_ok(cl["effect_class"], t):
                     raise Refusal("S4", "principal target not in registry or directory")
-                if self.lookalike_flagged(cl["effect_class"], t) and \
-                        "[lookalike]" not in sub.rendered_text:
+                if self.lookalike_flagged(cl["effect_class"], t) and "[lookalike]" not in sub.rendered_text:
                     raise Refusal("S5", "lookalike without a flag in the rendering")
         # S-6 expiry
         self.now()
-        if c["expires_at"] <= c["issued_at"] or c["expires_at"] > sub.task_end or \
-                c["expires_at"] - c["issued_at"] > self.p_ctr_max:
+        if (
+            c["expires_at"] <= c["issued_at"]
+            or c["expires_at"] > sub.task_end
+            or c["expires_at"] - c["issued_at"] > self.p_ctr_max
+        ):
             raise Refusal("S6X", "expiry beyond task end or P-CTR-MAX")
         # S-7 (spec) version chain
         prev = self.rev.newest_version(c["contract_id"])
@@ -176,15 +226,20 @@ class G2v:
             raise Refusal("S7D", "device-bound signature failed")
         # key and envelope
         # S-8 (spec): chain record with durable ack BEFORE release
-        rec = {"type": "CONTRACT_CHANGE", "op": "sign" if c["version"] == 1 else "amend",
-               "contract_id": c["contract_id"], "version": c["version"]}
+        rec = {
+            "type": "CONTRACT_CHANGE",
+            "op": "sign" if c["version"] == 1 else "amend",
+            "contract_id": c["contract_id"],
+            "version": c["version"],
+        }
         if not self.chain_ack(rec):
             raise Refusal("S8A", "no durable acknowledgement from the chain")
         h = H("OVC1-CONTRACT", sub.contract_bytes)
         sig = self.keys.sign(c["issuer_key_id"], h)
         cert = self._cert_for(c["issuer_key_id"])
-        env = ENV.build(contract=sub.contract_bytes, contract_hash=h, signature=sig,
-                        key_id=c["issuer_key_id"], key_cert=cert)
+        env = ENV.build(
+            contract=sub.contract_bytes, contract_hash=h, signature=sig, key_id=c["issuer_key_id"], key_cert=cert
+        )
         if c["supersedes"] is not None:
             # AM-1: supersede revocation and the new version in one step (in-memory here)
             self.rev.note_version(c["contract_id"], c["version"])
@@ -226,7 +281,11 @@ class G2v:
                 return False
             url = "https://" + host + (":" + port if port != "443" else "") + "/"
             r = canonicalise("HTTP", {"method": "GET", "url": url}, self.cfg, ip_allow=(host,))
-            return r.accepted and decode_record(r.canonical)[3][1] == host and str(decode_record(r.canonical)[4][1]) == port
+            return (
+                r.accepted
+                and decode_record(r.canonical)[3][1] == host
+                and str(decode_record(r.canonical)[4][1]) == port
+            )
         parts = t.split("/")
         if len(parts) < 2:
             return False
@@ -237,7 +296,10 @@ class G2v:
         else:
             proposal.update(mode="create_new", content=b"")
             r = canonicalise("FWRITE", proposal, self.cfg)
-        return r.accepted and "/".join([decode_record(r.canonical)[1][1]] + [s[1] for s in decode_record(r.canonical)[2][1]]) == t
+        return (
+            r.accepted
+            and "/".join([decode_record(r.canonical)[1][1]] + [s[1] for s in decode_record(r.canonical)[2][1]]) == t
+        )
 
     @staticmethod
     def _msg_recipient(canon: bytes) -> str:
@@ -254,10 +316,11 @@ class G2v:
             turn = self.turn_store(g["turn_id"])
             if turn is None:
                 raise Refusal("S3U", "typed-turn store cannot confirm the span (I-12)")
-            span = turn[g["span_start"]:g["span_end"]]
+            span = turn[g["span_start"] : g["span_end"]]
             if H("OVC1-CONTRACT", span.encode("utf-8")) != g["turn_digest"]:
                 raise Refusal("S3", "span digest mismatch (GR-1)")
             import re
+
             m = re.fullmatch(r"clauses\[(\d+)\]\.targets\[(\d+)\]", g["value_path"])
             if not m or span != c["clauses"][int(m[1])]["targets"][int(m[2])]:
                 raise Refusal("S3", "span is not the value verbatim (GR-1)")
@@ -266,6 +329,7 @@ class G2v:
 @dataclass
 class TokenView:
     """The parts of a token V-C needs (steps 7, 9, 11)."""
+
     task_id: str
     session_id: str
     contract_hash: bytes
@@ -276,10 +340,17 @@ class TokenView:
     body_len: int = 0
 
 
-def verify_contract(envelope: bytes, root_public: bytes, rev: RevocationRegister, now: int, p_skew: Optional[int],
-                    token: Optional[TokenView] = None, tainted_external: bool = False,
-                    count_reserve: Optional[Callable[[bytes, int, int], bool]] = None,
-                    rid_of: Optional[Callable[[str, str], Optional[bytes]]] = None) -> Tuple[Dict, bytes]:
+def verify_contract(
+    envelope: bytes,
+    root_public: bytes,
+    rev: RevocationRegister,
+    now: int,
+    p_skew: Optional[int],
+    token: Optional[TokenView] = None,
+    tainted_external: bool = False,
+    count_reserve: Optional[Callable[[bytes, int, int], bool]] = None,
+    rid_of: Optional[Callable[[str, str], Optional[bytes]]] = None,
+) -> Tuple[Dict, bytes]:
     """V-C steps 1 to 11. Returns (contract, hash) or raises Refusal. Fails closed on every doubt."""
     if p_skew is None:
         raise Refusal("PARAM", "P-SKEW not set")
@@ -296,13 +367,25 @@ def verify_contract(envelope: bytes, root_public: bytes, rev: RevocationRegister
     # 3
     try:
         cert = CERT.parse(e["key_cert"])
-        body = encode_record([("S", "OVC1/keycert.body"), ("S", cert["key_id"]), ("B", cert["pubkey"]),
-                              ("S", cert["task_id"]), ("T", cert["not_before"]), ("T", cert["not_after"])])
+        body = encode_record(
+            [
+                ("S", "OVC1/keycert.body"),
+                ("S", cert["key_id"]),
+                ("B", cert["pubkey"]),
+                ("S", cert["task_id"]),
+                ("T", cert["not_before"]),
+                ("T", cert["not_after"]),
+            ]
+        )
         Ed25519PublicKey.from_public_bytes(root_public).verify(cert["root_sig"], tagged("OVC1-KEYCERT", body))
     except (CE1Error, InvalidSignature, ValueError):
         raise Refusal("CONTRACT", "key_cert invalid") from None
-    if cert["key_id"] != e["key_id"] or cert["key_id"] != c["issuer_key_id"] or cert["task_id"] != c["task_id"] \
-            or not (cert["not_before"] <= c["issued_at"] and c["expires_at"] <= cert["not_after"]):
+    if (
+        cert["key_id"] != e["key_id"]
+        or cert["key_id"] != c["issuer_key_id"]
+        or cert["task_id"] != c["task_id"]
+        or not (cert["not_before"] <= c["issued_at"] and c["expires_at"] <= cert["not_after"])
+    ):
         raise Refusal("CONTRACT", "key_cert does not cover this contract")
     # 4
     try:
@@ -341,7 +424,7 @@ def verify_contract(envelope: bytes, root_public: bytes, rev: RevocationRegister
         if token.effect_class == "HTTP":
             if token.method not in cl["methods"]:
                 continue
-            if cl["path_prefixes"] and not any(token.path_segments[:len(p)] == tuple(p) for p in cl["path_prefixes"]):
+            if cl["path_prefixes"] and not any(token.path_segments[: len(p)] == tuple(p) for p in cl["path_prefixes"]):
                 continue
         if token.body_len > cl["max_body"]:
             continue

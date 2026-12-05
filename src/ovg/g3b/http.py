@@ -3,15 +3,25 @@
 Input is a dict: method, url (string), headers (list of [name, value]), body.
 One strict manual parse. No library URL parser is used for the decision.
 """
+
 from __future__ import annotations
 
 from typing import List
 
 from ..ce1.codec import H, Value, encode_record
 from .common import (
-    Budget, Config, Refuse, ascii_only, canonical_percent,
-    check_body_bytes, check_destination_string, check_dot_segments,
-    check_no_extra_fields, is_ip_literal, parse_domain, parse_ipv4,
+    Budget,
+    Config,
+    Refuse,
+    ascii_only,
+    canonical_percent,
+    check_body_bytes,
+    check_destination_string,
+    check_dot_segments,
+    check_no_extra_fields,
+    is_ip_literal,
+    parse_domain,
+    parse_ipv4,
 )
 
 METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
@@ -28,8 +38,9 @@ def _split_query(q: str) -> List[Value]:
             k, v = pair.split("=", 1)
         else:
             k, v = pair, ""
-        out.append(("R", [("S", canonical_percent(k, False, "query key")),
-                          ("S", canonical_percent(v, False, "query value"))]))
+        out.append(
+            ("R", [("S", canonical_percent(k, False, "query key")), ("S", canonical_percent(v, False, "query value"))])
+        )
     return out
 
 
@@ -155,15 +166,17 @@ def canonicalise(proposal: dict, cfg: Config, budget: Budget, ip_allow: tuple = 
         if isinstance(body, str):
             raise Refuse("TYPE", "body must be bytes")
         check_body_bytes(body, cfg.len_hbody)
-    return encode_record([
-        ("S", "OVC1/effect.http"),
-        ("S", method),
-        ("S", "https"),
-        ("S", host),
-        ("U", port),
-        ("S", path),
-        ("L", query),
-        ("L", hdrs),
-        ("B", bytes(body)),
-        ("B", H("OVC1-EFFECT", bytes(body))),
-    ])
+    return encode_record(
+        [
+            ("S", "OVC1/effect.http"),
+            ("S", method),
+            ("S", "https"),
+            ("S", host),
+            ("U", port),
+            ("S", path),
+            ("L", query),
+            ("L", hdrs),
+            ("B", bytes(body)),
+            ("B", H("OVC1-EFFECT", bytes(body))),
+        ]
+    )

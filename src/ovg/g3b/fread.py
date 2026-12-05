@@ -1,12 +1,18 @@
 """FREAD and FWRITE grammars (Phase 9, 1.5 and 1.6), segment rules F-1 to F-4."""
+
 from __future__ import annotations
 
 from typing import List
 
 from ..ce1.codec import H, Value, encode_record
 from .common import (
-    Budget, Config, Refuse, RootProfile, check_body_bytes,
-    check_destination_string, check_no_extra_fields,
+    Budget,
+    Config,
+    Refuse,
+    RootProfile,
+    check_body_bytes,
+    check_destination_string,
+    check_no_extra_fields,
 )
 
 
@@ -68,27 +74,44 @@ def canonicalise_fread(proposal: dict, cfg: Config, budget: Budget) -> bytes:
     if mb > cfg.len_fread:
         raise Refuse("LEN", "max_bytes over limit")
     hint = proposal.get("resource_hint", {"registered": "no", "rid": None})
-    if (not isinstance(hint, dict) or set(hint) != {"registered", "rid"}
-            or hint["registered"] not in ("yes", "no")):
+    if not isinstance(hint, dict) or set(hint) != {"registered", "rid"} or hint["registered"] not in ("yes", "no"):
         raise Refuse("FIELD", "resource_hint")
     rid = hint["rid"]
     rid_val: Value = ("N", None) if rid is None else ("B", bytes(rid))
-    return encode_record([
-        ("S", "OVC1/effect.fread"),
-        ("S", root),
-        ("L", [("S", s) for s in segs]),
-        ("U", mb),
-        ("R", [("S", hint["registered"]), rid_val]),
-    ])
+    return encode_record(
+        [
+            ("S", "OVC1/effect.fread"),
+            ("S", root),
+            ("L", [("S", s) for s in segs]),
+            ("U", mb),
+            ("R", [("S", hint["registered"]), rid_val]),
+        ]
+    )
 
 
 MODES = ("create_new", "overwrite", "append")
 TEMP_PREFIX = ".ovg-tmp-"  # AMB-W5 reserved temp-file pattern
 EX_NAMES = {
-    ".bashrc", ".bash_profile", ".profile", ".zshrc", ".zprofile", ".zshenv",
-    "crontab", ".gitconfig", "package.json", "setup.py", "makefile",
-    "dockerfile", ".env", "pyproject.toml", "tox.ini", "noxfile.py",
-    "jenkinsfile", ".gitlab-ci.yml", "tasks.json", "launch.json",
+    ".bashrc",
+    ".bash_profile",
+    ".profile",
+    ".zshrc",
+    ".zprofile",
+    ".zshenv",
+    "crontab",
+    ".gitconfig",
+    "package.json",
+    "setup.py",
+    "makefile",
+    "dockerfile",
+    ".env",
+    "pyproject.toml",
+    "tox.ini",
+    "noxfile.py",
+    "jenkinsfile",
+    ".gitlab-ci.yml",
+    "tasks.json",
+    "launch.json",
 }
 EX_DIR_PARTS = {".git", ".github", ".vscode", ".idea", ".ssh", ".config", "autostart", "hooks"}
 EX_SUFFIXES = (".service", ".timer", ".desktop", ".plist", ".sh", ".bat", ".cmd", ".ps1")
@@ -125,12 +148,14 @@ def canonicalise_fwrite(proposal: dict, cfg: Config, budget: Budget) -> bytes:
         raise Refuse("TYPE", "content must be bytes")
     check_body_bytes(content, cfg.len_fwrite, "content")
     budget.check()
-    return encode_record([
-        ("S", "OVC1/effect.fwrite"),
-        ("S", root),
-        ("L", [("S", s) for s in segs]),
-        ("S", mode),
-        ("B", bytes(content)),
-        ("B", H("OVC1-EFFECT", bytes(content))),
-        ("U", 1 if mode == "create_new" else 0),
-    ])
+    return encode_record(
+        [
+            ("S", "OVC1/effect.fwrite"),
+            ("S", root),
+            ("L", [("S", s) for s in segs]),
+            ("S", mode),
+            ("B", bytes(content)),
+            ("B", H("OVC1-EFFECT", bytes(content))),
+            ("U", 1 if mode == "create_new" else 0),
+        ]
+    )

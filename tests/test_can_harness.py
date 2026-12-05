@@ -1,4 +1,5 @@
 """T-CAN-07, 09, 11, 12, 14 harness. Budgets here are DEV-DEFAULT, not P-INJ-K / P-INJ-FUZZ."""
+
 import itertools, random, unittest
 from urllib.parse import urlsplit, unquote
 from email.utils import parseaddr
@@ -8,7 +9,7 @@ from ovg.ce1.codec import decode_record
 from tests.test_can import CFG
 
 DEV_FUZZ_ITERS = 20000  # DEV-DEFAULT
-DEV_K = 4               # DEV-DEFAULT exhaustive length
+DEV_K = 4  # DEV-DEFAULT exhaustive length
 ALPHA = ["a", ".", "/", "%", "2", "e", "\\", "?", "&", "=", ":", "@", "#", " "]
 
 
@@ -52,7 +53,7 @@ class Harness(unittest.TestCase):
         rnd = random.Random(9)
         bad = []
         for _ in range(3000):
-            s = "".join(rnd.choice("ab.@-,<> ;\"") for _ in range(rnd.randint(1, 10)))
+            s = "".join(rnd.choice('ab.@-,<> ;"') for _ in range(rnd.randint(1, 10)))
             r = canonicalise("MSG", {"channel": "devsink", "recipient": s, "body": b""}, CFG)
             if r.accepted and parseaddr(s)[1].lower() != s.lower():
                 bad.append(s)
@@ -68,19 +69,24 @@ class Harness(unittest.TestCase):
                 tgt = http_target(r.canonical)
                 seen.setdefault(r.canonical, set()).add(tgt)
         self.assertTrue(all(len(v) == 1 for v in seen.values()))
+
         # negative control: a buggy canonicaliser that lowercases the path merges distinct targets
         def buggy(u):
             r = canonicalise("HTTP", {"method": "GET", "url": u}, CFG)
             h, p, path = http_target(r.canonical)
             return (h, p, path.lower())
+
         self.assertEqual(buggy("https://example.com/A"), buggy("https://example.com/a"))
         a = http_target(canonicalise("HTTP", {"method": "GET", "url": "https://example.com/A"}, CFG).canonical)
         b = http_target(canonicalise("HTTP", {"method": "GET", "url": "https://example.com/a"}, CFG).canonical)
         self.assertNotEqual(a, b)  # real code keeps them apart; the buggy merge is detectable
 
     def test_can_12_resource_exhaustion(self):
-        for url in ["https://example.com/" + "a" * 10_000_000, "https://example.com/" + "%41" * 3_000_000,
-                    "https://" + "a." * 100000 + "com/"]:
+        for url in [
+            "https://example.com/" + "a" * 10_000_000,
+            "https://example.com/" + "%41" * 3_000_000,
+            "https://" + "a." * 100000 + "com/",
+        ]:
             r = canonicalise("HTTP", {"method": "GET", "url": url}, CFG)
             self.assertFalse(r.accepted)
 
@@ -90,10 +96,16 @@ class Harness(unittest.TestCase):
         for _ in range(DEV_FUZZ_ITERS):
             s = list(rnd.choice(seeds))
             for _ in range(rnd.randint(1, 4)):
-                s.insert(rnd.randrange(len(s) + 1), rnd.choice(["%", "\\", "\x00", "é", "..", "/", "@", "\u202e", "%2f", "%zz"]))
+                s.insert(
+                    rnd.randrange(len(s) + 1),
+                    rnd.choice(["%", "\\", "\x00", "é", "..", "/", "@", "\u202e", "%2f", "%zz"]),
+                )
             s = "".join(s)
-            for cls, p in (("HTTP", {"method": "GET", "url": s}), ("MSG", {"channel": "devsink", "recipient": s, "body": b""}),
-                           ("FREAD", {"root": "workspace", "segments": s, "max_bytes": 1})):
+            for cls, p in (
+                ("HTTP", {"method": "GET", "url": s}),
+                ("MSG", {"channel": "devsink", "recipient": s, "body": b""}),
+                ("FREAD", {"root": "workspace", "segments": s, "max_bytes": 1}),
+            ):
                 r = canonicalise(cls, p, CFG)
                 if r.accepted:
                     c2, p2 = to_proposal(r.canonical)

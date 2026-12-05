@@ -3,6 +3,7 @@
 NOT the audit chain: no hash linking, no signatures, no ticks, no anchors. Milestone 3 replaces it.
 It exists so that G5 and G7 can be tested against the write-then-acknowledge ordering (W-2).
 """
+
 from __future__ import annotations
 
 import json
@@ -53,8 +54,10 @@ class Recorder:
         return json.loads(row[0], object_hook=_dec) if row else None
 
     def all(self) -> List[Dict]:
-        return [json.loads(b, object_hook=_dec) | {"seq": s}
-                for s, b in self.db.execute("SELECT seq, body FROM rec ORDER BY seq")]
+        return [
+            json.loads(b, object_hook=_dec) | {"seq": s}
+            for s, b in self.db.execute("SELECT seq, body FROM rec ORDER BY seq")
+        ]
 
     def find(self, **kw) -> List[Dict]:
         return [r for r in self.all() if all(r.get(k) == v for k, v in kw.items())]

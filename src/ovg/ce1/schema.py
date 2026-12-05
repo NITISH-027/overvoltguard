@@ -5,6 +5,7 @@ Decoding against a schema enforces: the first field is the schema identifier
 string (CE-1-4), every tag matches, the field count matches exactly, and no
 trailing bytes remain.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass

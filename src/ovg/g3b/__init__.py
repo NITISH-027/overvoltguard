@@ -1,4 +1,5 @@
 """G3b canonicaliser: the single parser. ACCEPT(canonical bytes) or REFUSE(code)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -54,7 +55,9 @@ def canonicalise(effect_class, proposal, cfg: Config, ip_allow: tuple = ()) -> R
     except Refuse as r:
         return Result(False, code=r.code, detail=r.detail)
     except CE1Error as e:
-        return Result(False, code=e.code if e.code in ("ENC", "NFC", "CTRL", "TYPE", "LEN", "FIELD") else "ENC", detail=e.detail)
+        return Result(
+            False, code=e.code if e.code in ("ENC", "NFC", "CTRL", "TYPE", "LEN", "FIELD") else "ENC", detail=e.detail
+        )
     except RecursionError:
         return Result(False, code="RESOURCE", detail="recursion")
     except MemoryError:
@@ -95,8 +98,12 @@ def to_proposal(canonical: bytes) -> tuple:
     if schema == "OVC1/effect.fread":
         root, segs, mb, hint = rest
         rid = hint[1][1]
-        return "FREAD", {"root": root, "segments": [s[1] for s in segs], "max_bytes": mb,
-                         "resource_hint": {"registered": hint[0][1], "rid": rid}}
+        return "FREAD", {
+            "root": root,
+            "segments": [s[1] for s in segs],
+            "max_bytes": mb,
+            "resource_hint": {"registered": hint[0][1], "rid": rid},
+        }
     if schema == "OVC1/effect.fwrite":
         root, segs, mode, content, _cd, _ea = rest
         return "FWRITE", {"root": root, "segments": [s[1] for s in segs], "mode": mode, "content": content}

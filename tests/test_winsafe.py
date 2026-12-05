@@ -1,5 +1,6 @@
 """X-WIN-01: non-appendix ID. On a platform without Linux inotify the E2 resource witness raises a clear OSError (ENOSYS) instead of a ctypes TypeError.
 Simulated here by patching sys.platform on Linux, so this is NOT a run on native Windows (see the register, X-WIN-02). Tier H."""
+
 import errno
 import sys
 import unittest

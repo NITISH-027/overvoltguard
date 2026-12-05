@@ -3,6 +3,7 @@
 Result statuses: COMMITTED, NOT_EXECUTED (code, before the first externally visible act), UNKNOWN (after it).
 A raised exception after the boundary is treated by G7 as UNKNOWN.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -11,8 +12,23 @@ from typing import Callable, Dict, Optional
 
 from ..g5.token import effect_digest
 
-CODES = ("DIGEST", "OVERWRITE_REFUSED", "CANNOT_EXACT", "PROTECTED", "EXCLUDED", "SYMLINK", "RACE", "SIZE", "RESOLVE", "NONPUBLIC",
-         "TLS", "REDIRECT", "TIMEOUT", "ADAPTER", "IO")
+CODES = (
+    "DIGEST",
+    "OVERWRITE_REFUSED",
+    "CANNOT_EXACT",
+    "PROTECTED",
+    "EXCLUDED",
+    "SYMLINK",
+    "RACE",
+    "SIZE",
+    "RESOLVE",
+    "NONPUBLIC",
+    "TLS",
+    "REDIRECT",
+    "TIMEOUT",
+    "ADAPTER",
+    "IO",
+)
 
 
 @dataclass
@@ -41,6 +57,7 @@ def not_executed(code: str, **d) -> Result:
 
 class Executor:
     """Base: X-1 (needs a boundary seq), X-2 (digest check)."""
+
     effect_class = ""
 
     def __init__(self):

@@ -5,6 +5,7 @@ first implementer. This suite contains one author, so the second encoder is an
 independently written code path by the same author. The independence
 requirement is class H and stays open in the register.
 """
+
 import json
 import unittest
 
@@ -67,8 +68,10 @@ class TestEnc(unittest.TestCase):
         # positive: valid values round-trip; negative: out-of-domain refused
         for v in sample_values():
             data = encode_field(v)
+
             class R:  # local reader
                 pass
+
         for v in sample_values():
             data = encode_field(v)
             back = decode_record(data)
@@ -105,11 +108,13 @@ class TestEnc(unittest.TestCase):
             a = encode_field(v)
             b = IndependentEncoder.enc(v)
             self.assertEqual(a, b, f"encoders differ on {v[0]}")
+
         # negative control: a seeded divergence is caught
         def divergent(v):
             out = bytearray(IndependentEncoder.enc(v))
             out[0] = ord("Q")
             return bytes(out)
+
         caught = False
         for v in sample_values():
             if encode_field(v) != divergent(v):

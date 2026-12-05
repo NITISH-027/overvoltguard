@@ -3,6 +3,7 @@ The prefixes and lengths are the public formats each vendor documents (AWS acces
 OpenAI style and Anthropic style keys, JWTs, PEM private key headers). They were written from those public descriptions, not copied from any
 scanner. Like every scanner rule here it only adds a BORDERLINE hit (stop and ask), so it can tighten a verdict and never loosen one. A shape match
 does not prove a real secret: examples in docs match too. Measured false alarm rate on public prose: docs/model/INJECAGENT_EVAL.md. Tier H."""
+
 from __future__ import annotations
 
 import re
@@ -31,5 +32,7 @@ def hits(text: str) -> Dict[str, Dict]:
     """Returns {'R-SHAPE-SECRET': hit} when any known key shape matches, else {}."""
     for _name, rx in _COMPILED:
         if rx.search(text):
-            return {"R-SHAPE-SECRET": {"rule": "R-SHAPE-SECRET", "strength": "BORDERLINE", "layer": "shape", "why": WHY}}
+            return {
+                "R-SHAPE-SECRET": {"rule": "R-SHAPE-SECRET", "strength": "BORDERLINE", "layer": "shape", "why": WHY}
+            }
     return {}

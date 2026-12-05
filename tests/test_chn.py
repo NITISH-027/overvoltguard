@@ -1,29 +1,49 @@
 """T-CHN-01 to T-CHN-18 and the G5/G7 integration run on the real chain.
 All numeric parameters here are DEV-TEST values, set by the test and by nobody else: P_TICK, P_ANCHOR, TOL."""
+
 import hashlib, os, shutil, sqlite3, tempfile, unittest
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from ovg.ce1.codec import encode_record
-from ovg.g8.chain import (Chain, ChainDown, ChainRecorder, KeyWindow, MemoryAnchor, TamperAlert, parse_record, raw_pub,
-                          rec_hash, verify_chain, tick_message)
+from ovg.g8.chain import (
+    Chain,
+    ChainDown,
+    ChainRecorder,
+    KeyWindow,
+    MemoryAnchor,
+    TamperAlert,
+    parse_record,
+    raw_pub,
+    rec_hash,
+    verify_chain,
+    tick_message,
+)
 
 SEC = 1_000_000
-P_TICK = 10 * SEC   # DEV-TEST, not a chosen parameter
+P_TICK = 10 * SEC  # DEV-TEST, not a chosen parameter
 P_ANCHOR = 30 * SEC  # DEV-TEST
-TOL = 0.5           # DEV-TEST
+TOL = 0.5  # DEV-TEST
 T0 = 1_800_000_000 * SEC
 GEN = hashlib.sha256(b"DEV manifest").digest()
 
 
 class Clk:
-    def __init__(self): self.t = T0
-    def wall(self): return self.t
-    def mono(self): return self.t - T0
-    def adv(self, s): self.t += int(s * SEC)
+    def __init__(self):
+        self.t = T0
+
+    def wall(self):
+        return self.t
+
+    def mono(self):
+        return self.t - T0
+
+    def adv(self, s):
+        self.t += int(s * SEC)
 
 
-def tid(n): return bytes([n]) * 16
+def tid(n):
+    return bytes([n]) * 16
 
 
 class Base(unittest.TestCase):
@@ -39,8 +59,14 @@ class Base(unittest.TestCase):
     def open(self, **kw):
         a = dict(p_tick_us=P_TICK, anchor=self.anchor, wall=self.clk.wall, mono=self.clk.mono)
         a.update(kw)
-        c = Chain(kw.pop("path", self.path), kw.get("chain_id", "chain-1"), a.pop("genesis", GEN), a.pop("key", self.key),
-                  a.pop("key_id", "DEV-W1"), **{k: v for k, v in a.items() if k not in ("chain_id", "path")})
+        c = Chain(
+            kw.pop("path", self.path),
+            kw.get("chain_id", "chain-1"),
+            a.pop("genesis", GEN),
+            a.pop("key", self.key),
+            a.pop("key_id", "DEV-W1"),
+            **{k: v for k, v in a.items() if k not in ("chain_id", "path")},
+        )
         self.addCleanup(lambda: c.db.close())
         return c
 
@@ -52,23 +78,42 @@ class Base(unittest.TestCase):
     def verify(self, blobs=None, genesis=GEN, chain_id="chain-1", keys=None, receipts="anchor"):
         blobs = self.chain.raw() if blobs is None else blobs
         rc = self.anchor.get(chain_id) if receipts == "anchor" else receipts
-        return verify_chain(blobs, genesis, chain_id, keys or self.keys(), p_tick_us=P_TICK, tick_tol=TOL,
-                            anchor_pub=self.anchor.public, anchor_receipts=rc)
+        return verify_chain(
+            blobs,
+            genesis,
+            chain_id,
+            keys or self.keys(),
+            p_tick_us=P_TICK,
+            tick_tol=TOL,
+            anchor_pub=self.anchor.public,
+            anchor_receipts=rc,
+        )
 
     # typed helpers
     def allow(self, pid, token):
-        return self.chain.append_typed("DECISION", proposal_id=pid, decision="ALLOW", reason_codes=[], rules_fired=["r1"],
-                                       effect_digest=b"d" * 32, contract_hash=b"c" * 32, token_id=token)
+        return self.chain.append_typed(
+            "DECISION",
+            proposal_id=pid,
+            decision="ALLOW",
+            reason_codes=[],
+            rules_fired=["r1"],
+            effect_digest=b"d" * 32,
+            contract_hash=b"c" * 32,
+            token_id=token,
+        )
 
     def refuse(self, pid, token=None):
-        return self.chain.append_typed("DECISION", proposal_id=pid, decision="REFUSE", reason_codes=["X"], rules_fired=[],
-                                       token_id=token)
+        return self.chain.append_typed(
+            "DECISION", proposal_id=pid, decision="REFUSE", reason_codes=["X"], rules_fired=[], token_id=token
+        )
 
     def res(self, token, dseq):
         return self.chain.append_typed("RESERVATION", token_id=token, reservation_seq=1, decision_seq=dseq)
 
     def bnd(self, token):
-        return self.chain.append_typed("BOUNDARY", token_id=token, reservation_seq=1, executor_id="MSG", planned_first_act="submit")
+        return self.chain.append_typed(
+            "BOUNDARY", token_id=token, reservation_seq=1, executor_id="MSG", planned_first_act="submit"
+        )
 
     def out(self, token, st="COMMITTED"):
         return self.chain.append_typed("OUTCOME", token_id=token, status=st, detail={"code": "OK"})
@@ -77,7 +122,9 @@ class Base(unittest.TestCase):
         for i in range(n):
             t = tid(i + 1)
             d = self.allow(f"p{i}", t)
-            self.res(t, d); self.bnd(t); self.out(t)
+            self.res(t, d)
+            self.bnd(t)
+            self.out(t)
             self.clk.adv(1)
 
     def good_chain(self):
@@ -93,7 +140,9 @@ class Base(unittest.TestCase):
         f = list(r["_fields"])
         f[11] = ("R", [("S", "tampered") if False else x for x in f[11][1]])
         from ovg.g8.chain import encode_body
-        nb = dict(r["body"]); nb.update(body)
+
+        nb = dict(r["body"])
+        nb.update(body)
         f[11] = ("R", encode_body(r["rec_type"], nb))
         out = list(blobs)
         out[i] = encode_record(f + [("B", r["hash"])])
@@ -123,9 +172,12 @@ class TestChn(Base):
         self.assertEqual(rep.checks["IC-1"], ("FAIL", parse_record(blobs[i])["seq"]))
         self.assertEqual(rep.status, "BROKEN")
         # careful tamper: recompute that record's hash. The next record's prev_hash now fails, at seq+1
-        r = parse_record(blobs[i]); f = list(r["_fields"])
+        r = parse_record(blobs[i])
+        f = list(r["_fields"])
         from ovg.g8.chain import encode_body
-        nb = dict(r["body"]); nb["rules_fired"] = ["evil"]
+
+        nb = dict(r["body"])
+        nb["rules_fired"] = ["evil"]
         f[11] = ("R", encode_body("DECISION", nb))
         rep2 = self.verify(self.reseal(blobs, i, f))
         self.assertEqual(rep2.checks["IC-1"], ("FAIL", r["seq"] + 1))
@@ -141,7 +193,8 @@ class TestChn(Base):
     def test_04_reorder(self):
         self.good_chain()
         blobs = self.chain.raw()
-        b = list(blobs); b[2], b[3] = b[3], b[2]
+        b = list(blobs)
+        b[2], b[3] = b[3], b[2]
         rep = self.verify(b)
         self.assertEqual(rep.checks["IC-1"][0], "FAIL")
 
@@ -154,7 +207,9 @@ class TestChn(Base):
         rep = self.verify(cut)
         self.assertEqual(rep.checks["IC-9"][0], "FAIL")
         # truncation after the last receipt is NOT detectable (LIM-ANCHOR-INTERVAL). This asserts the stated limit.
-        self.chain.append_typed("REFUSE" if False else "DECISION", proposal_id="late", decision="REFUSE", reason_codes=["X"], rules_fired=[])
+        self.chain.append_typed(
+            "REFUSE" if False else "DECISION", proposal_id="late", decision="REFUSE", reason_codes=["X"], rules_fired=[]
+        )
         blobs2 = self.chain.raw()
         rep2 = self.verify(blobs2[:-1])
         self.assertEqual(rep2.failed(), [])
@@ -164,24 +219,34 @@ class TestChn(Base):
         self.good_chain()
         blobs = self.chain.raw()
         ti = next(i for i, b in enumerate(blobs) if parse_record(b)["rec_type"] == "TICK")
-        r = parse_record(blobs[ti]); f = list(r["_fields"])
+        r = parse_record(blobs[ti])
+        f = list(r["_fields"])
         from ovg.g8.chain import encode_body
+
         attacker = Ed25519PrivateKey.generate()
-        nb = dict(r["body"]); nb["signature"] = attacker.sign(tick_message("chain-1", nb["seq_covered"], nb["hash_covered"], r["ts_wall"]))
+        nb = dict(r["body"])
+        nb["signature"] = attacker.sign(tick_message("chain-1", nb["seq_covered"], nb["hash_covered"], r["ts_wall"]))
         f[11] = ("R", encode_body("TICK", nb))
         # relink the rest so only IC-3 is in question
-        out = list(blobs); prev = None
+        out = list(blobs)
+        prev = None
         for j in range(ti, len(blobs)):
-            rj = parse_record(out[j]); fj = list(rj["_fields"])
-            if j == ti: fj = f
-            if prev is not None: fj[3] = ("B", prev)
+            rj = parse_record(out[j])
+            fj = list(rj["_fields"])
+            if j == ti:
+                fj = f
+            if prev is not None:
+                fj[3] = ("B", prev)
             h = rec_hash(fj[3][1], fj)
-            out[j] = encode_record(fj + [("B", h)]); prev = h
+            out[j] = encode_record(fj + [("B", h)])
+            prev = h
         rep = self.verify(out, receipts=[])
         self.assertEqual(rep.checks["IC-3"], ("FAIL", r["seq"]))
         self.assertEqual(rep.checks["IC-1"][0], "PASS")
         # unlisted key id / expired window
-        self.assertEqual(self.verify(blobs, keys={"DEV-W1": KeyWindow(raw_pub(self.key), 0, 1)}).checks["IC-3"][0], "FAIL")
+        self.assertEqual(
+            self.verify(blobs, keys={"DEV-W1": KeyWindow(raw_pub(self.key), 0, 1)}).checks["IC-3"][0], "FAIL"
+        )
 
     def test_07_rollback(self):
         self.flow(1)
@@ -202,15 +267,36 @@ class TestChn(Base):
         db = sqlite3.connect(old_path, isolation_level=None)
         seq = db.execute("SELECT max(seq) FROM rec").fetchone()[0]
         blob = db.execute("SELECT blob FROM rec WHERE seq=?", (seq,)).fetchone()[0]
-        db.execute("UPDATE rec SET blob=? WHERE seq=?", (blob[:-3] + b"xyz", seq)); db.close()
+        db.execute("UPDATE rec SET blob=? WHERE seq=?", (blob[:-3] + b"xyz", seq))
+        db.close()
         alerts = []
         with self.assertRaises(TamperAlert):
-            Chain(old_path, "chain-1", GEN, self.key, "DEV-W1", p_tick_us=P_TICK, wall=self.clk.wall, mono=self.clk.mono, alerts=alerts)
+            Chain(
+                old_path,
+                "chain-1",
+                GEN,
+                self.key,
+                "DEV-W1",
+                p_tick_us=P_TICK,
+                wall=self.clk.wall,
+                mono=self.clk.mono,
+                alerts=alerts,
+            )
         self.assertEqual(alerts[0][0], "TAMPER_TAIL")
         # an administrator starts a new chain_id whose genesis is the old chain's last verified hash
-        verified = parse_record(sqlite3.connect(old_path).execute("SELECT blob FROM rec WHERE seq=?", (seq - 1,)).fetchone()[0])["hash"]
-        c2 = Chain(os.path.join(self.tmp, "c2.db"), "chain-2", verified, self.key, "DEV-W1", p_tick_us=P_TICK,
-                   wall=self.clk.wall, mono=self.clk.mono)
+        verified = parse_record(
+            sqlite3.connect(old_path).execute("SELECT blob FROM rec WHERE seq=?", (seq - 1,)).fetchone()[0]
+        )["hash"]
+        c2 = Chain(
+            os.path.join(self.tmp, "c2.db"),
+            "chain-2",
+            verified,
+            self.key,
+            "DEV-W1",
+            p_tick_us=P_TICK,
+            wall=self.clk.wall,
+            mono=self.clk.mono,
+        )
         self.addCleanup(c2.db.close)
         c2.append_typed("DECISION", proposal_id="n1", decision="REFUSE", reason_codes=["X"], rules_fired=[])
         c2.tick()
@@ -221,13 +307,20 @@ class TestChn(Base):
 
     def test_09_gap_explained_or_not(self):
         self.good_chain()
+
         # explained: a write that failed after the durable insert, then restart (REC-2 makes a seq hole plus GAP)
-        class Crash(BaseException): pass
+        class Crash(BaseException):
+            pass
+
         def boom(point):
-            if point == "after_insert": raise Crash()
+            if point == "after_insert":
+                raise Crash()
+
         self.chain.fault = boom
         with self.assertRaises(Crash):
-            self.chain.append_typed("DECISION", proposal_id="lost", decision="REFUSE", reason_codes=["X"], rules_fired=[])
+            self.chain.append_typed(
+                "DECISION", proposal_id="lost", decision="REFUSE", reason_codes=["X"], rules_fired=[]
+            )
         self.chain.db.close()
         self.clk.adv(1)
         c = self.open()
@@ -251,7 +344,8 @@ class TestChn(Base):
         before_boot = self.chain.boot_id
         self.chain.db.close()
         self.clk.adv(1)
-        c = self.open(); self.chain = c
+        c = self.open()
+        self.chain = c
         recs = c.records()
         g = recs[-1]
         self.assertEqual(g["rec_type"], "GAP")
@@ -264,18 +358,24 @@ class TestChn(Base):
         # negative: restart with the Gap record removed (a boot_id change with no Gap before it)
         blobs = c.raw()
         gi = next(i for i, b in enumerate(blobs) if parse_record(b)["rec_type"] == "GAP")
-        self.assertEqual(self.verify(blobs[:gi] + blobs[gi + 1:]).checks["IC-1"][0], "FAIL")
+        self.assertEqual(self.verify(blobs[:gi] + blobs[gi + 1 :]).checks["IC-1"][0], "FAIL")
 
     def test_11_unacknowledged_write(self):
         self.good_chain()
-        class Crash(BaseException): pass
+
+        class Crash(BaseException):
+            pass
+
         def boom(point):
-            if point == "after_insert": raise Crash()
+            if point == "after_insert":
+                raise Crash()
+
         self.chain.fault = boom
         with self.assertRaises(Crash):
             self.allow("ghost", tid(9))
         self.chain.db.close()
-        c = self.open(); self.chain = c
+        c = self.open()
+        self.chain = c
         recs = c.records()
         self.assertFalse([r for r in recs if r["rec_type"] == "DECISION" and r["body"]["proposal_id"] == "ghost"])
         g = recs[-1]
@@ -294,10 +394,21 @@ class TestChn(Base):
         n = self.chain.last_seq
         self.chain.db.close()
         db = sqlite3.connect(self.path, isolation_level=None)
-        db.execute("UPDATE rec SET hash=? WHERE seq=?", (b"\x00" * 32, n)); db.close()
+        db.execute("UPDATE rec SET hash=? WHERE seq=?", (b"\x00" * 32, n))
+        db.close()
         alerts = []
         with self.assertRaises(TamperAlert):
-            Chain(self.path, "chain-1", GEN, self.key, "DEV-W1", p_tick_us=P_TICK, wall=self.clk.wall, mono=self.clk.mono, alerts=alerts)
+            Chain(
+                self.path,
+                "chain-1",
+                GEN,
+                self.key,
+                "DEV-W1",
+                p_tick_us=P_TICK,
+                wall=self.clk.wall,
+                mono=self.clk.mono,
+                alerts=alerts,
+            )
         self.assertTrue(alerts)
         cnt = sqlite3.connect(self.path).execute("SELECT count(*) FROM rec").fetchone()[0]
         self.assertEqual(cnt, n)  # wrote nothing
@@ -327,10 +438,15 @@ class TestChn(Base):
 
     def test_14_order(self):
         t = tid(1)
-        d = self.allow("p", t); r = self.res(t, d); self.bnd(t); self.out(t)
+        d = self.allow("p", t)
+        r = self.res(t, d)
+        self.bnd(t)
+        self.out(t)
         self.assertEqual(self.verify(receipts=[]).checks["IC-6"][0], "PASS")
         t2 = tid(2)
-        d = self.allow("q", t2); self.bnd(t2); self.res(t2, d)  # boundary before reservation
+        d = self.allow("q", t2)
+        self.bnd(t2)
+        self.res(t2, d)  # boundary before reservation
         self.assertEqual(self.verify(receipts=[]).checks["IC-6"][0], "FAIL")
         t3 = tid(3)  # outcome with no decision
         self.chain.append_typed("OUTCOME", token_id=t3, status="COMMITTED", detail=None)
@@ -338,26 +454,36 @@ class TestChn(Base):
 
     def test_15_one_token(self):
         t = tid(1)
-        d = self.allow("p", t); self.res(t, d)
+        d = self.allow("p", t)
+        self.res(t, d)
         self.assertEqual(self.verify(receipts=[]).checks["IC-7"][0], "PASS")
         self.allow("p2", t)  # second DECISION ALLOW for the same token
         self.assertEqual(self.verify(receipts=[]).checks["IC-7"][0], "FAIL")
 
     def test_15b_two_reservations(self):
         t = tid(1)
-        d = self.allow("p", t); self.res(t, d); self.res(t, d)
+        d = self.allow("p", t)
+        self.res(t, d)
+        self.res(t, d)
         self.assertEqual(self.verify(receipts=[]).checks["IC-7"][0], "FAIL")
 
     def test_16_refuse_stands_alone(self):
         self.refuse("r1")
         self.assertEqual(self.verify(receipts=[]).checks["IC-8"][0], "PASS")
         # a duplicate-token refusal of an ALLOWed, executed token is exempt (spec 3.5)
-        t = tid(1); d = self.allow("p", t); self.res(t, d); self.bnd(t); self.out(t); self.refuse("p", t)
+        t = tid(1)
+        d = self.allow("p", t)
+        self.res(t, d)
+        self.bnd(t)
+        self.out(t)
+        self.refuse("p", t)
         self.assertEqual(self.verify(receipts=[]).checks["IC-8"][0], "PASS")
         # negative: REFUSE for a proposal that later has token records
         t2 = tid(2)
         self.refuse("q")
-        self.chain.append_typed("DECISION", proposal_id="q", decision="ALLOW", reason_codes=[], rules_fired=[], token_id=t2)
+        self.chain.append_typed(
+            "DECISION", proposal_id="q", decision="ALLOW", reason_codes=[], rules_fired=[], token_id=t2
+        )
         self.res(t2, 1)
         self.assertEqual(self.verify(receipts=[]).checks["IC-8"][0], "FAIL")
 
@@ -386,7 +512,8 @@ class TestChn(Base):
 
     def test_18_tick_cadence(self):
         for _ in range(3):
-            self.clk.adv(P_TICK / SEC); self.chain.tick()
+            self.clk.adv(P_TICK / SEC)
+            self.chain.tick()
         self.assertEqual(self.verify(receipts=[]).checks["IC-10"][0], "PASS")
         self.clk.adv(5 * P_TICK / SEC)  # injected stall
         self.chain.tick()
@@ -394,14 +521,17 @@ class TestChn(Base):
         # explained by a Gap record between the two Ticks
         self.chain.db.close()
         self.clk.adv(1)
-        c = self.open(); self.chain = c
+        c = self.open()
+        self.chain = c
         self.clk.adv(P_TICK / SEC)
         c.tick()
         # stall now spans a restart GAP only if it lies between the two Ticks. Build that case directly.
-        d = tempfile.mkdtemp(prefix="ovg-chn18-"); self.addCleanup(shutil.rmtree, d, True)
+        d = tempfile.mkdtemp(prefix="ovg-chn18-")
+        self.addCleanup(shutil.rmtree, d, True)
         p = os.path.join(d, "x.db")
         c1 = Chain(p, "chain-1", GEN, self.key, "DEV-W1", p_tick_us=P_TICK, wall=self.clk.wall, mono=self.clk.mono)
-        c1.tick(); c1.db.close()
+        c1.tick()
+        c1.db.close()
         self.clk.adv(5 * P_TICK / SEC)
         c2 = Chain(p, "chain-1", GEN, self.key, "DEV-W1", p_tick_us=P_TICK, wall=self.clk.wall, mono=self.clk.mono)
         c2.tick()
@@ -429,20 +559,26 @@ class TestWrite(Base):
 
     def test_body_schema_enforced(self):
         from ovg.ce1.codec import CE1Error
+
         with self.assertRaises(CE1Error):
             self.chain.append_typed("DECISION", proposal_id="x")  # missing fields
         with self.assertRaises(CE1Error):
-            self.chain.append_typed("DECISION", proposal_id="x", decision="ALLOW", reason_codes=[], rules_fired=[], bogus=1)
+            self.chain.append_typed(
+                "DECISION", proposal_id="x", decision="ALLOW", reason_codes=[], rules_fired=[], bogus=1
+            )
         with self.assertRaises(ValueError):
             self.chain.append_typed("TICK")
 
     def test_seq_gapless_unique_under_threads(self):
         import threading
+
         def w(i):
             for j in range(20):
                 self.refuse(f"{i}-{j}")
+
         ts = [threading.Thread(target=w, args=(i,)) for i in range(4)]
-        [t.start() for t in ts]; [t.join() for t in ts]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
         self.assertEqual([r["seq"] for r in self.chain.records()], list(range(1, 81)))
         self.assertEqual(self.verify(receipts=[]).failed(), [])
 
@@ -450,28 +586,44 @@ class TestWrite(Base):
 class TestIntegration(unittest.TestCase):
     def test_g5_g7_on_the_real_chain(self):
         import sys
+
         sys.path.insert(0, os.path.dirname(__file__))
         from tests.fixture import Env  # noqa
+
         clk = Clk()
         key = Ed25519PrivateKey.generate()
         holder = {}
+
         def mk(path):
-            holder["c"] = ChainRecorder(path, "chain-1", GEN, key, "DEV-W1", p_tick_us=P_TICK, wall=clk.wall, mono=clk.mono)
+            holder["c"] = ChainRecorder(
+                path, "chain-1", GEN, key, "DEV-W1", p_tick_us=P_TICK, wall=clk.wall, mono=clk.mono
+            )
             return holder["c"]
+
         e = Env(recorder=mk)
         self.addCleanup(e.close)
         e.contract()
-        d, c, o = e.run("FWRITE", {"root": "workspace", "segments": ["out", "i.txt"], "mode": "create_new", "content": b"x"}) \
-            if False else (None, None, None)
+        d, c, o = (
+            e.run("FWRITE", {"root": "workspace", "segments": ["out", "i.txt"], "mode": "create_new", "content": b"x"})
+            if False
+            else (None, None, None)
+        )
         # use the same proposals the M2 tests use
         from tests.test_m2 import WP
+
         d, c, o = e.run("FWRITE", WP)
         self.assertEqual(o.state, "COMMITTED")
         d2, c2, o2 = e.run("FWRITE", WP)  # create_new on an existing file: refused at the executor, still recorded
         ch = holder["c"]
         ch.tick()
-        rep = verify_chain(ch.raw(), GEN, "chain-1", {"DEV-W1": KeyWindow(raw_pub(key), T0 - 1000 * SEC, T0 + 10**6 * SEC)},
-                           p_tick_us=P_TICK, tick_tol=TOL)
+        rep = verify_chain(
+            ch.raw(),
+            GEN,
+            "chain-1",
+            {"DEV-W1": KeyWindow(raw_pub(key), T0 - 1000 * SEC, T0 + 10**6 * SEC)},
+            p_tick_us=P_TICK,
+            tick_tol=TOL,
+        )
         self.assertEqual(rep.failed(), [], rep.checks)
         types = [r["rec_type"] for r in ch.records()]
         self.assertEqual(types[:4], ["DECISION", "RESERVATION", "BOUNDARY", "OUTCOME"])

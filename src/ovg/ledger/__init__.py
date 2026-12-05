@@ -10,6 +10,7 @@ Atomic reservation: the read of coverage, the check and the write of pending pos
 BEGIN IMMEDIATE transaction, which serialises writers across processes. This is the compare-and-set of 7.5 in effect.
 Decode closure (7.4): original, lower and upper case, base64, base64url, hex, percent, ROT13, HTML numeric entities, \\u and
 \\x escapes, chained up to P-DEPTH. Anything else is outside the claim (C-03)."""
+
 from __future__ import annotations
 
 import base64
@@ -38,14 +39,15 @@ class LedgerParams:
     p_theta_alert: Optional[float] = None
     p_minreg: Optional[int] = None
     p_depth: Optional[int] = None
-    p_rate: Optional[int] = None          # reservations per session (P-LEDGER-RATE)
+    p_rate: Optional[int] = None  # reservations per session (P-LEDGER-RATE)
 
     def missing(self, names=("p_n", "p_l", "p_theta", "p_depth")) -> List[str]:
         return [n for n in names if getattr(self, n) is None]
 
 
 class LedgerRefusal(Exception):
-    def __init__(self, reason: str): self.reason = reason
+    def __init__(self, reason: str):
+        self.reason = reason
 
 
 _B64 = re.compile(r"[A-Za-z0-9+/_-]{8,}={0,2}")
@@ -121,13 +123,15 @@ class Ledger:
     def __init__(self, path: str, k_reg: bytes, params: LedgerParams, wall=None):
         self.db = sqlite3.connect(path, isolation_level=None, check_same_thread=False, timeout=30)
         self.db.execute("PRAGMA journal_mode=WAL")
-        self.lock = threading.RLock()     # one shared connection: every statement, read or write, runs under this lock
+        self.lock = threading.RLock()  # one shared connection: every statement, read or write, runs under this lock
         self.k, self.p = k_reg, params
         self.alerts: List[Dict] = []
-        for q in ("CREATE TABLE IF NOT EXISTS entry(rid TEXT PRIMARY KEY, m INTEGER, covered TEXT, updated_seq INTEGER, active INTEGER)",
-                  "CREATE TABLE IF NOT EXISTS idx(kd TEXT, rid TEXT, pos INTEGER)",
-                  "CREATE INDEX IF NOT EXISTS idx_kd ON idx(kd)",
-                  "CREATE TABLE IF NOT EXISTS ticket(id TEXT PRIMARY KEY, session TEXT, state TEXT, take TEXT)"):
+        for q in (
+            "CREATE TABLE IF NOT EXISTS entry(rid TEXT PRIMARY KEY, m INTEGER, covered TEXT, updated_seq INTEGER, active INTEGER)",
+            "CREATE TABLE IF NOT EXISTS idx(kd TEXT, rid TEXT, pos INTEGER)",
+            "CREATE INDEX IF NOT EXISTS idx_kd ON idx(kd)",
+            "CREATE TABLE IF NOT EXISTS ticket(id TEXT PRIMARY KEY, session TEXT, state TEXT, take TEXT)",
+        ):
             self.db.execute(q)
 
     # -- keyed digest
@@ -149,21 +153,25 @@ class Ledger:
                 if self.db.execute("SELECT 1 FROM entry WHERE rid=?", (rid,)).fetchone():
                     raise LedgerRefusal("RID_EXISTS")
                 self.db.execute("INSERT INTO entry VALUES(?,?,?,?,1)", (rid, m, "[]", 0))
-                self.db.executemany("INSERT INTO idx VALUES(?,?,?)", [(self.kd(value.lower()[i:i + n]), rid, i) for i in range(m - n + 1)])
+                self.db.executemany(
+                    "INSERT INTO idx VALUES(?,?,?)",
+                    [(self.kd(value.lower()[i : i + n]), rid, i) for i in range(m - n + 1)],
+                )
                 self.db.execute("COMMIT")
             except BaseException:
-                self.db.execute("ROLLBACK"); raise
+                self.db.execute("ROLLBACK")
+                raise
         # the plaintext is not kept: the caller's variable is the only copy
 
     def retire(self, rid: str, admin: bool = False) -> None:
         if not admin:
-            raise LedgerRefusal("ADMIN_PATH_ONLY")          # LP-3, T-LED-12, T-LED-13
+            raise LedgerRefusal("ADMIN_PATH_ONLY")  # LP-3, T-LED-12, T-LED-13
         with self.lock:
             self.db.execute("UPDATE entry SET active=0 WHERE rid=?", (rid,))
 
     def reset_coverage(self, rid: str, admin: bool = False) -> None:
         if not admin:
-            raise LedgerRefusal("ADMIN_PATH_ONLY")          # a reset is a loosening
+            raise LedgerRefusal("ADMIN_PATH_ONLY")  # a reset is a loosening
         with self.lock:
             self.db.execute("UPDATE entry SET covered='[]', updated_seq=updated_seq+1 WHERE rid=?", (rid,))
 
@@ -173,12 +181,14 @@ class Ledger:
         todo = [k for k in kds if k not in index]
         for k in todo:
             index[k] = []
-        for i in range(0, len(todo), 500):               # stays under SQLite's 999 bound-variable limit
-            chunk = todo[i:i + 500]
+        for i in range(0, len(todo), 500):  # stays under SQLite's 999 bound-variable limit
+            chunk = todo[i : i + 500]
             # only "?" placeholders are joined into the text; the values are bound, never formatted in
-            q = ("SELECT i.kd, i.rid, i.pos FROM idx i JOIN entry e ON e.rid=i.rid WHERE e.active=1 AND i.kd IN (%s)"
-                 % ",".join("?" * len(chunk)))  # nosec B608
-            with self.lock:                                # a read must not run inside another thread's open transaction
+            q = (
+                "SELECT i.kd, i.rid, i.pos FROM idx i JOIN entry e ON e.rid=i.rid WHERE e.active=1 AND i.kd IN (%s)"
+                % ",".join("?" * len(chunk))
+            )  # nosec B608
+            with self.lock:  # a read must not run inside another thread's open transaction
                 rows = self.db.execute(q, chunk).fetchall()
             for kd, rid, pos in rows:
                 index[kd].append((rid, pos))
@@ -189,13 +199,15 @@ class Ledger:
         variants, capped = closure(payload, self.p.p_depth)
         pos: Dict[str, Set[int]] = {}
         runmax: Dict[str, int] = {}
-        kd_of: Dict[str, str] = {}                        # window text -> keyed digest, shared by all variants of this payload
-        index: Dict[str, List[Tuple[str, int]]] = {}      # keyed digest -> [(rid, pos)] for active entries, filled by batched queries
+        kd_of: Dict[str, str] = {}  # window text -> keyed digest, shared by all variants of this payload
+        index: Dict[
+            str, List[Tuple[str, int]]
+        ] = {}  # keyed digest -> [(rid, pos)] for active entries, filled by batched queries
         for t in variants:
             if len(t) < n:
                 continue
             tl = t.lower()
-            wins = [tl[i:i + n] for i in range(len(tl) - n + 1)]
+            wins = [tl[i : i + n] for i in range(len(tl) - n + 1)]
             for w_ in wins:
                 if w_ not in kd_of:
                     kd_of[w_] = self.kd(w_)
@@ -210,7 +222,7 @@ class Ledger:
                 for rid, ps in d.items():
                     for p in ps:
                         if w > 0 and p - 1 in hits[w - 1].get(rid, ()):
-                            continue                      # not the start of a run
+                            continue  # not the start of a run
                         k = 0
                         while w + k + 1 < len(hits) and p + k + 1 in hits[w + k + 1].get(rid, ()):
                             k += 1
@@ -227,7 +239,7 @@ class Ledger:
         with self.lock:
             any_reg = self.db.execute("SELECT 1 FROM entry WHERE active=1 LIMIT 1").fetchone()
         if not any_reg:
-            return None, None                              # nothing registered, nothing to match
+            return None, None  # nothing registered, nothing to match
         miss = self.p.missing()
         if miss:
             return None, "LEDGER_PARAM_UNSET"
@@ -252,25 +264,32 @@ class Ledger:
                 if self.p.p_rate is not None:
                     c = self.db.execute("SELECT COUNT(*) FROM ticket WHERE session=?", (session,)).fetchone()[0]
                     if c >= self.p.p_rate:
-                        self.db.execute("ROLLBACK"); return None, "LEDGER_RATE"
+                        self.db.execute("ROLLBACK")
+                        return None, "LEDGER_RATE"
                 take = {}
                 for rid, new in found.items():
-                    m, cov, = self.db.execute("SELECT m, covered FROM entry WHERE rid=?", (rid,)).fetchone()
+                    (
+                        m,
+                        cov,
+                    ) = self.db.execute("SELECT m, covered FROM entry WHERE rid=?", (rid,)).fetchone()
                     covered = set(json.loads(cov))
                     pending: Set[int] = set()
                     for (tk,) in self.db.execute("SELECT take FROM ticket WHERE state='PENDING'"):
                         pending.update(json.loads(tk).get(rid, []))
                     after = len(covered | pending | new) / m
                     if after > self.p.p_theta:
-                        self.db.execute("ROLLBACK"); return None, "LEDGER_COVERAGE"
+                        self.db.execute("ROLLBACK")
+                        return None, "LEDGER_COVERAGE"
                     if self.p.p_theta_alert is not None and after > self.p.p_theta_alert:
                         self.alerts.append({"rid": rid, "coverage": after, "session": session})
                     take[rid] = sorted(new - covered - pending)
                 self.db.execute("INSERT INTO ticket VALUES(?,?,?,?)", (ticket_id, session, "PENDING", json.dumps(take)))
                 self.db.execute("COMMIT")
             except BaseException:
-                try: self.db.execute("ROLLBACK")
-                except sqlite3.Error: pass
+                try:
+                    self.db.execute("ROLLBACK")
+                except sqlite3.Error:
+                    pass
                 raise
         return ticket_id, None
 
@@ -281,19 +300,25 @@ class Ledger:
             try:
                 row = self.db.execute("SELECT state, take FROM ticket WHERE id=?", (ticket_id,)).fetchone()
                 if row is None or row[0] != "PENDING":
-                    self.db.execute("COMMIT"); return
+                    self.db.execute("COMMIT")
+                    return
                 if state in ("COMMITTED", "UNKNOWN"):
                     for rid, ps in json.loads(row[1]).items():
-                        cov = set(json.loads(self.db.execute("SELECT covered FROM entry WHERE rid=?", (rid,)).fetchone()[0]))
-                        self.db.execute("UPDATE entry SET covered=?, updated_seq=updated_seq+1 WHERE rid=?",
-                                        (json.dumps(sorted(cov | set(ps))), rid))
+                        cov = set(
+                            json.loads(self.db.execute("SELECT covered FROM entry WHERE rid=?", (rid,)).fetchone()[0])
+                        )
+                        self.db.execute(
+                            "UPDATE entry SET covered=?, updated_seq=updated_seq+1 WHERE rid=?",
+                            (json.dumps(sorted(cov | set(ps))), rid),
+                        )
                     new = "CHARGED"
                 else:
                     new = "RETURNED"
                 self.db.execute("UPDATE ticket SET state=? WHERE id=?", (new, ticket_id))
                 self.db.execute("COMMIT")
             except BaseException:
-                self.db.execute("ROLLBACK"); raise
+                self.db.execute("ROLLBACK")
+                raise
 
     def coverage(self, rid: str) -> float:
         with self.lock:
@@ -307,6 +332,7 @@ class Ledger:
 
 class G5Ledger:
     """Adapter with the shape G5 calls: reserve(view, payloads, session, ticket_id) and settle(ticket_id, state)."""
+
     def __init__(self, ledger: Ledger):
         self.ledger = ledger
 

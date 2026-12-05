@@ -10,6 +10,7 @@ L list (count then elements), N null, R nested record.
 All hash and signature inputs are CE-1 bytes prefixed by an ASCII domain tag
 followed by a zero byte (CE-1-5).
 """
+
 from __future__ import annotations
 
 import hashlib

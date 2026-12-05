@@ -1,4 +1,5 @@
 """G7 mediator (2.8, 3.3, 3.4). Holds public keys only. Six checks, reserve, write, boundary, order, outcome."""
+
 from __future__ import annotations
 
 import os
@@ -22,9 +23,19 @@ class Outcome:
 
 
 class G7:
-    def __init__(self, g5_public: bytes, g2v_root_public: bytes, store: ConsumeStore, recorder: Recorder,
-                 executors: Dict[str, Executor], now: Callable[[], int], p_skew: Optional[int],
-                 mediator_id: str = "g7-dev", rid_of=None, ledger=None):
+    def __init__(
+        self,
+        g5_public: bytes,
+        g2v_root_public: bytes,
+        store: ConsumeStore,
+        recorder: Recorder,
+        executors: Dict[str, Executor],
+        now: Callable[[], int],
+        p_skew: Optional[int],
+        mediator_id: str = "g7-dev",
+        rid_of=None,
+        ledger=None,
+    ):
         self.ledger = ledger
         self.g5_pub, self.root_pub, self.store, self.rec = g5_public, g2v_root_public, store, recorder
         self.executors, self.now, self.skew, self.mid, self.rid_of = executors, now, p_skew, mediator_id, rid_of
@@ -41,14 +52,28 @@ class G7:
 
     def _refuse(self, reason: str, token_id: Optional[bytes] = None, **extra) -> Outcome:
         try:
-            self.rec.append({"type": "DECISION", "decision": "REFUSED", "stage": "G7", "reason": reason,
-                             "token_id": token_id, **extra})
+            self.rec.append(
+                {
+                    "type": "DECISION",
+                    "decision": "REFUSED",
+                    "stage": "G7",
+                    "reason": reason,
+                    "token_id": token_id,
+                    **extra,
+                }
+            )
         except RecorderDown:
             pass
         return Outcome("REFUSED", reason)
 
-    def execute(self, token_bytes: Optional[bytes], canonical: bytes, contract_envelope: Optional[bytes],
-                tainted_external: bool = True, attachments: Optional[Dict[str, bytes]] = None) -> Outcome:
+    def execute(
+        self,
+        token_bytes: Optional[bytes],
+        canonical: bytes,
+        contract_envelope: Optional[bytes],
+        tainted_external: bool = True,
+        attachments: Optional[Dict[str, bytes]] = None,
+    ) -> Outcome:
         if token_bytes is None:
             return self._refuse("NO_TOKEN")
         if contract_envelope is None:
@@ -76,12 +101,27 @@ class G7:
         clause_idx: List[int] = []
         try:
             ENV.parse(contract_envelope)
-            tv = TokenView(task_id=t["task_id"], session_id=t["session_id"], contract_hash=t["contract_hash"],
-                           effect_class=view["class"], target=view["target"], method=view["method"],
-                           path_segments=view["path_segments"], body_len=view["size"])
-            c, h = verify_contract(contract_envelope, self.root_pub, self.store, now, self.skew, token=tv,
-                                   tainted_external=tainted_external,
-                                   count_reserve=lambda cid, i, mx: clause_idx.append((i, mx)) or True, rid_of=self.rid_of)
+            tv = TokenView(
+                task_id=t["task_id"],
+                session_id=t["session_id"],
+                contract_hash=t["contract_hash"],
+                effect_class=view["class"],
+                target=view["target"],
+                method=view["method"],
+                path_segments=view["path_segments"],
+                body_len=view["size"],
+            )
+            c, h = verify_contract(
+                contract_envelope,
+                self.root_pub,
+                self.store,
+                now,
+                self.skew,
+                token=tv,
+                tainted_external=tainted_external,
+                count_reserve=lambda cid, i, mx: clause_idx.append((i, mx)) or True,
+                rid_of=self.rid_of,
+            )
         except Refusal as e:
             return self._refuse("CONTRACT:" + e.code, tid)
         except Exception:
@@ -93,8 +133,14 @@ class G7:
             d = self.rec.get(t["decision_seq"])
         except RecorderDown:
             return self._refuse("DECISION_UNREADABLE", tid)
-        if not d or d.get("type") != "DECISION" or d.get("decision") != "ALLOWED" or d.get("proposal_id") != t["proposal_id"] \
-                or d.get("token_id") != tid or d.get("effect_digest") != t["effect_digest"]:
+        if (
+            not d
+            or d.get("type") != "DECISION"
+            or d.get("decision") != "ALLOWED"
+            or d.get("proposal_id") != t["proposal_id"]
+            or d.get("token_id") != tid
+            or d.get("effect_digest") != t["effect_digest"]
+        ):
             return self._refuse("DECISION_MISMATCH", tid)
         idx, mx = clause_idx[0]
         # reserve (V-T 5 seq check is inside the atomic step)
@@ -108,23 +154,36 @@ class G7:
         rseq = val
         self._f("after_reserve")
         try:
-            self.rec.append({"type": "RESERVATION", "token_id": tid, "reservation_seq": rseq, "decision_seq": t["decision_seq"]})
+            self.rec.append(
+                {"type": "RESERVATION", "token_id": tid, "reservation_seq": rseq, "decision_seq": t["decision_seq"]}
+            )
         except RecorderDown:
             if self.store.transition(tid, "RELEASED", "no ack") != "OK":
                 pass  # stays RESERVED, becomes UNKNOWN on recovery
             return Outcome("REFUSED", "NO_RESERVATION_ACK")
         self._f("before_boundary")
         try:
-            bseq = self.rec.append({"type": "BOUNDARY", "token_id": tid, "executor": view["class"],
-                                    "first_act": {"FREAD": "return bytes", "FWRITE": "create temp file",
-                                                  "HTTP": "name resolution", "MSG": "adapter submit"}[view["class"]]})
+            bseq = self.rec.append(
+                {
+                    "type": "BOUNDARY",
+                    "token_id": tid,
+                    "executor": view["class"],
+                    "first_act": {
+                        "FREAD": "return bytes",
+                        "FWRITE": "create temp file",
+                        "HTTP": "name resolution",
+                        "MSG": "adapter submit",
+                    }[view["class"]],
+                }
+            )
         except RecorderDown:
             self.store.transition(tid, "RELEASED", "no boundary ack")
             return Outcome("REFUSED", "NO_BOUNDARY_ACK")
         if self.store.transition(tid, "BOUNDARY") != "OK":
             return Outcome("REFUSED", "STATE")
-        order = ExecOrder(os.urandom(16), tid, rseq, bseq, canonical, t["effect_digest"], t["resource_hint"],
-                          attachments or {})
+        order = ExecOrder(
+            os.urandom(16), tid, rseq, bseq, canonical, t["effect_digest"], t["resource_hint"], attachments or {}
+        )
         self._f("after_order")
         try:
             res = self.executors[view["class"]].run(order)

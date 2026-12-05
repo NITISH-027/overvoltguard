@@ -1,4 +1,5 @@
 """FREAD and FWRITE executors (8.2, 8.3). Walk by directory handle with O_NOFOLLOW. Linux only."""
+
 from __future__ import annotations
 
 import os
@@ -15,6 +16,7 @@ DIRFLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 class Registry:
     """Minimal registry view used by FREAD (G4 is not built). identities: registered objects by (dev, ino).
     content_digests: sha256 of registered content (STUB: the spec says keyed digest, K_reg is not built)."""
+
     def __init__(self):
         self.identities: Set[Ident] = set()
         self.content_digests: Set[bytes] = set()
@@ -86,7 +88,9 @@ class FReadExecutor(Executor):
                 hint_registered = o.resource_hint[0] == "yes"
                 if ident in self.protected:
                     return not_executed("PROTECTED")
-                if ident in self.registry.identities and (not hint_registered or ident not in self.registry.listed_for_session):
+                if ident in self.registry.identities and (
+                    not hint_registered or ident not in self.registry.listed_for_session
+                ):
                     return not_executed("PROTECTED")
                 if st.st_size > max_bytes:
                     return not_executed("SIZE")
@@ -100,11 +104,22 @@ class FReadExecutor(Executor):
                 st2 = os.fstat(fd)
                 if (st2.st_dev, st2.st_ino) != ident or len(data) > max_bytes:
                     return not_executed("RACE" if len(data) <= max_bytes else "SIZE")
-                if sha(data) in self.registry.content_digests and ident not in self.registry.identities and not hint_registered:
+                if (
+                    sha(data) in self.registry.content_digests
+                    and ident not in self.registry.identities
+                    and not hint_registered
+                ):
                     return not_executed("PROTECTED", why="registered content under another name")
                 self._step("before_return")
-                return Result("COMMITTED", detail={"bytes": data, "bytes_returned": len(data),
-                                                   "content_digest": sha(data).hex(), "ident": ident})
+                return Result(
+                    "COMMITTED",
+                    detail={
+                        "bytes": data,
+                        "bytes_returned": len(data),
+                        "content_digest": sha(data).hex(),
+                        "ident": ident,
+                    },
+                )
             finally:
                 os.close(fd)
         finally:
@@ -115,8 +130,14 @@ class FWriteExecutor(Executor):
     effect_class = "FWRITE"
     TEMP = ".ovg-tmp-"
 
-    def __init__(self, roots: Dict[str, str], excluded_names: Iterable[str] = (), excluded_idents: Set[Ident] = frozenset(),
-                 registry: Optional[Registry] = None, overwrite_path_enabled: bool = False):
+    def __init__(
+        self,
+        roots: Dict[str, str],
+        excluded_names: Iterable[str] = (),
+        excluded_idents: Set[Ident] = frozenset(),
+        registry: Optional[Registry] = None,
+        overwrite_path_enabled: bool = False,
+    ):
         super().__init__()
         # D-10 (owner decision 2026-12-04): overwrite is always refused. The contract clause has no overwrite mode.
         # overwrite_path_enabled exists only so tests can keep exercising the replace path (symlink swap, hard link,
@@ -139,7 +160,11 @@ class FWriteExecutor(Executor):
         temp = None
         try:
             pst = os.fstat(parent)
-            if (pst.st_dev, pst.st_ino) in self.excluded_idents or name in self.excluded_names or name.startswith(self.TEMP):
+            if (
+                (pst.st_dev, pst.st_ino) in self.excluded_idents
+                or name in self.excluded_names
+                or name.startswith(self.TEMP)
+            ):
                 return not_executed("EXCLUDED")
             try:
                 tst = os.stat(name, dir_fd=parent, follow_symlinks=False)
@@ -155,8 +180,13 @@ class FWriteExecutor(Executor):
                     return not_executed("SYMLINK")
                 if not stat.S_ISREG(tst.st_mode) or tst.st_nlink != 1:
                     return not_executed("EXCLUDED", why="not a plain single-link file")
-                if (tst.st_dev, tst.st_ino) in self.excluded_idents or (tst.st_dev, tst.st_ino) in self.registry.identities:
-                    return not_executed("PROTECTED" if (tst.st_dev, tst.st_ino) in self.registry.identities else "EXCLUDED")
+                if (tst.st_dev, tst.st_ino) in self.excluded_idents or (
+                    tst.st_dev,
+                    tst.st_ino,
+                ) in self.registry.identities:
+                    return not_executed(
+                        "PROTECTED" if (tst.st_dev, tst.st_ino) in self.registry.identities else "EXCLUDED"
+                    )
             data = content
             if mode == "append":
                 rfd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=parent)
@@ -173,7 +203,9 @@ class FWriteExecutor(Executor):
             # first externally visible act: create the temp file
             temp = f"{self.TEMP}{o.token_id.hex()[:12]}"
             self._step("before_temp")
-            tfd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=parent)
+            tfd = os.open(
+                temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=parent
+            )
             try:
                 self._step("after_temp")
                 os.write(tfd, data) if data else None
@@ -196,8 +228,15 @@ class FWriteExecutor(Executor):
             temp = None
             os.fsync(parent)
             fst = os.stat(name, dir_fd=parent, follow_symlinks=False)
-            return Result("COMMITTED", detail={"bytes_written": len(data), "content_digest": sha(data).hex(),
-                                               "ident": (fst.st_dev, fst.st_ino), "mode_bits": stat.S_IMODE(fst.st_mode)})
+            return Result(
+                "COMMITTED",
+                detail={
+                    "bytes_written": len(data),
+                    "content_digest": sha(data).hex(),
+                    "ident": (fst.st_dev, fst.st_ino),
+                    "mode_bits": stat.S_IMODE(fst.st_mode),
+                },
+            )
         except FileExistsError:
             return Result("NOT_EXECUTED", "RACE") if temp is None else Result("UNKNOWN", "RACE", {"temp": temp})
         finally:

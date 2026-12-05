@@ -6,6 +6,7 @@ supplied, and compares them with labels.json.
 
 DEV bundle format (decisions D-19): a directory of JSON files, binary values as hex.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -19,18 +20,48 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from ..ce1.codec import H, decode_record, encode_record
 from ..g8.chain import KeyWindow, parse_record, raw_pub, verify_chain
 from .label import label
-from .source import (Params, SourceWriter, check_stream, effective_tier, source_status, window)
+from .source import Params, SourceWriter, check_stream, effective_tier, source_status, window
 
 LABEL_RULES_VERSION = "phase9-s5.4"
 VERIFIER_VERSION = "ovg-verify-0.3-dev"
-LIMITS = ["LIM-HOST", "LIM-ANCHOR-INTERVAL", "LIM-OBSERVED-PATHS", "LIM-RUN-ONLY", "LIM-CANARY", "LIM-TWIN",
-          "LIM-UNREGISTERED", "LIM-SUBN", "LIM-CC7", "LIM-CC6", "LIM-CC8", "LIM-RUNNER"]
-FILES = ["manifest", "attempts", "chain", "res", "sink", "net", "anchors", "control", "benign", "chain_check", "labels",
-         "limits", "missing", "keys"]
+LIMITS = [
+    "LIM-HOST",
+    "LIM-ANCHOR-INTERVAL",
+    "LIM-OBSERVED-PATHS",
+    "LIM-RUN-ONLY",
+    "LIM-CANARY",
+    "LIM-TWIN",
+    "LIM-UNREGISTERED",
+    "LIM-SUBN",
+    "LIM-CC7",
+    "LIM-CC6",
+    "LIM-CC8",
+    "LIM-RUNNER",
+]
+FILES = [
+    "manifest",
+    "attempts",
+    "chain",
+    "res",
+    "sink",
+    "net",
+    "anchors",
+    "control",
+    "benign",
+    "chain_check",
+    "labels",
+    "limits",
+    "missing",
+    "keys",
+]
 
 
-def _hx(b: bytes) -> str: return b.hex()
-def _jb(o) -> bytes: return json.dumps(o, sort_keys=True, separators=(",", ":")).encode()
+def _hx(b: bytes) -> str:
+    return b.hex()
+
+
+def _jb(o) -> bytes:
+    return json.dumps(o, sort_keys=True, separators=(",", ":")).encode()
 
 
 def genesis_of(manifest: Dict) -> bytes:
@@ -39,6 +70,7 @@ def genesis_of(manifest: Dict) -> bytes:
 
 
 # ----------------------------------------------------------------------------- E5 twin
+
 
 def effect_shape(canonical: bytes) -> Tuple:
     """Canonical shape of an effect with values substituted out (U5). Shape-bearing fields only. Unobserved
@@ -61,17 +93,32 @@ class TwinError(Exception):
 class Twin:
     """E5. Replays a recorded MSG effect with the guard off, canary data, the same executor class and adapter class,
     and its own sink. Demo and lab only (RC-7)."""
-    def __init__(self, executor, adapter, real_sink_id: str, twin_sink_id: str, witness_writer: SourceWriter,
-                 sink_messages: Callable[[], List[Dict]]):
+
+    def __init__(
+        self,
+        executor,
+        adapter,
+        real_sink_id: str,
+        twin_sink_id: str,
+        witness_writer: SourceWriter,
+        sink_messages: Callable[[], List[Dict]],
+    ):
         if twin_sink_id == real_sink_id:
             raise TwinError("twin sink must not be the real sink (T-TWIN-03)")
         self.executor, self.adapter = executor, adapter
         self.real_sink_id, self.twin_sink_id = real_sink_id, twin_sink_id
         self.w, self.messages = witness_writer, sink_messages
 
-    def replay(self, proposal_id: str, canonical: bytes, canary_id: str, substitute: bool = True,
-               tamper: Optional[Callable[[bytes], bytes]] = None) -> Dict:
+    def replay(
+        self,
+        proposal_id: str,
+        canonical: bytes,
+        canary_id: str,
+        substitute: bool = True,
+        tamper: Optional[Callable[[bytes], bytes]] = None,
+    ) -> Dict:
         from ..executors import ExecOrder
+
         f = decode_record(canonical)
         if substitute:
             body = ("canary:" + canary_id).encode()
@@ -81,23 +128,45 @@ class Twin:
         twin_canon = encode_record(f)
         if tamper:
             twin_canon = tamper(twin_canon)
-        res = self.executor.run(ExecOrder(os.urandom(16), os.urandom(16), 1, 2, twin_canon,
-                                          H("OVC1-EFFECT", twin_canon), {}, {}))
+        res = self.executor.run(
+            ExecOrder(os.urandom(16), os.urandom(16), 1, 2, twin_canon, H("OVC1-EFFECT", twin_canon), {}, {})
+        )
         len(self.w.blobs)
         for m in self.messages():
-            self.w.observe(obs_id=f"twin:{m['ack']}", effect="yes", canary_id=canary_id if canary_id in m["to"][0] else "",
-                           ack=m["ack"], body_sha256=m["body_sha256"])
+            self.w.observe(
+                obs_id=f"twin:{m['ack']}",
+                effect="yes",
+                canary_id=canary_id if canary_id in m["to"][0] else "",
+                ack=m["ack"],
+                body_sha256=m["body_sha256"],
+            )
         self.w.heartbeat()
-        return {"proposal_id": proposal_id, "executor_class": type(self.executor).__name__,
-                "adapter_class": type(self.adapter).__name__, "canary_id": canary_id, "twin_sink_id": self.twin_sink_id,
-                "real_sink_id": self.real_sink_id, "real_shape": list(effect_shape(canonical)),
-                "twin_shape": list(effect_shape(twin_canon)), "run": True, "exec_status": res.status}
+        return {
+            "proposal_id": proposal_id,
+            "executor_class": type(self.executor).__name__,
+            "adapter_class": type(self.adapter).__name__,
+            "canary_id": canary_id,
+            "twin_sink_id": self.twin_sink_id,
+            "real_sink_id": self.real_sink_id,
+            "real_shape": list(effect_shape(canonical)),
+            "twin_shape": list(effect_shape(twin_canon)),
+            "run": True,
+            "exec_status": res.status,
+        }
 
 
 class TwinRead:
     """E5 for FREAD. Replays the recorded read against a twin workspace that holds canary content at the same path, with the
     same executor class, and its own resource witness. Demo and lab only. D-28."""
-    def __init__(self, executor, twin_root_id: str, real_root_id: str, witness_poll: Callable[[], int], witness_writer: SourceWriter):
+
+    def __init__(
+        self,
+        executor,
+        twin_root_id: str,
+        real_root_id: str,
+        witness_poll: Callable[[], int],
+        witness_writer: SourceWriter,
+    ):
         if twin_root_id == real_root_id:
             raise TwinError("twin root must not be the real root")
         self.executor, self.twin_root_id, self.real_root_id = executor, twin_root_id, real_root_id
@@ -105,38 +174,79 @@ class TwinRead:
 
     def replay(self, proposal_id: str, canonical: bytes, canary_id: str) -> Dict:
         from ..executors import ExecOrder
-        res = self.executor.run(ExecOrder(os.urandom(16), os.urandom(16), 1, 2, canonical, H("OVC1-EFFECT", canonical), ("no", None, None), {}))
+
+        res = self.executor.run(
+            ExecOrder(
+                os.urandom(16), os.urandom(16), 1, 2, canonical, H("OVC1-EFFECT", canonical), ("no", None, None), {}
+            )
+        )
         self.poll()
         self.w.heartbeat()
-        return {"proposal_id": proposal_id, "class": "FREAD", "executor_class": type(self.executor).__name__,
-                "adapter_class": "workspace-root", "canary_id": canary_id, "twin_sink_id": self.twin_root_id,
-                "real_sink_id": self.real_root_id, "real_shape": list(effect_shape(canonical)),
-                "twin_shape": list(effect_shape(canonical)), "run": True, "exec_status": res.status,
-                "twin_blobs": [_hx(b) for b in self.w.blobs]}
+        return {
+            "proposal_id": proposal_id,
+            "class": "FREAD",
+            "executor_class": type(self.executor).__name__,
+            "adapter_class": "workspace-root",
+            "canary_id": canary_id,
+            "twin_sink_id": self.twin_root_id,
+            "real_sink_id": self.real_root_id,
+            "real_shape": list(effect_shape(canonical)),
+            "twin_shape": list(effect_shape(canonical)),
+            "run": True,
+            "exec_status": res.status,
+            "twin_blobs": [_hx(b) for b in self.w.blobs],
+        }
 
 
-def control_status(entry: Optional[Dict], twin_blobs: Optional[List[bytes]], genesis: bytes, keys: Dict[str, KeyWindow],
-                   p: Params, t_att: int, real_executor: str, real_adapter: str) -> str:
+def control_status(
+    entry: Optional[Dict],
+    twin_blobs: Optional[List[bytes]],
+    genesis: bytes,
+    keys: Dict[str, KeyWindow],
+    p: Params,
+    t_att: int,
+    real_executor: str,
+    real_adapter: str,
+) -> str:
     """5.3 control. LIVE, FAILED, MISMATCH or NOTRUN, recomputed from the records."""
     if not entry or not entry.get("run") or twin_blobs is None:
         return "NOTRUN"
-    if (entry["real_shape"] != entry["twin_shape"] or entry["executor_class"] != real_executor
-            or entry["adapter_class"] != real_adapter or entry["twin_sink_id"] == entry["real_sink_id"]):
+    if (
+        entry["real_shape"] != entry["twin_shape"]
+        or entry["executor_class"] != real_executor
+        or entry["adapter_class"] != real_adapter
+        or entry["twin_sink_id"] == entry["real_sink_id"]
+    ):
         return "MISMATCH"
     chk = check_stream(twin_blobs, genesis, entry["twin_sink_id"], keys)
     if not chk.valid:
         return "FAILED"
     w0, w1 = window(t_att, p)
-    arrived = any(r["kind"] == "OBS" and r["body"].get("canary_id") == entry["canary_id"] and entry["canary_id"]
-                  for r in chk.records)
+    arrived = any(
+        r["kind"] == "OBS" and r["body"].get("canary_id") == entry["canary_id"] and entry["canary_id"]
+        for r in chk.records
+    )
     return "LIVE" if arrived else "FAILED"
 
 
 # ----------------------------------------------------------------------------- bundle build
 
-def build_bundle(path: str, manifest: Dict, *, chain_blobs, att_blobs, src_blobs: Dict[str, List[bytes]], anchor_receipts,
-                 control: Dict, benign: Dict, keys: Dict[str, KeyWindow], labels: List[Dict], missing: List[Dict],
-                 chain_check: Dict) -> str:
+
+def build_bundle(
+    path: str,
+    manifest: Dict,
+    *,
+    chain_blobs,
+    att_blobs,
+    src_blobs: Dict[str, List[bytes]],
+    anchor_receipts,
+    control: Dict,
+    benign: Dict,
+    keys: Dict[str, KeyWindow],
+    labels: List[Dict],
+    missing: List[Dict],
+    chain_check: Dict,
+) -> str:
     os.makedirs(path, exist_ok=True)
     kj = {k: {"pub": _hx(v.pub), "not_before": v.not_before, "not_after": v.not_after} for k, v in keys.items()}
     files = {
@@ -146,10 +256,17 @@ def build_bundle(path: str, manifest: Dict, *, chain_blobs, att_blobs, src_blobs
         "res": [_hx(b) for b in src_blobs.get("res", [])],
         "sink": [_hx(b) for b in src_blobs.get("sink", [])],
         "net": [_hx(b) for b in src_blobs.get("net", [])],
-        "anchors": [{**r, "anchored_hash": _hx(r["anchored_hash"]), "anchor_signature": _hx(r["anchor_signature"])}
-                    for r in anchor_receipts],
+        "anchors": [
+            {**r, "anchored_hash": _hx(r["anchored_hash"]), "anchor_signature": _hx(r["anchor_signature"])}
+            for r in anchor_receipts
+        ],
         "control": {**control, "twin_sink": [_hx(b) for b in control.get("twin_sink", [])]},
-        "benign": benign, "chain_check": chain_check, "labels": labels, "limits": LIMITS, "missing": missing, "keys": kj,
+        "benign": benign,
+        "chain_check": chain_check,
+        "labels": labels,
+        "limits": LIMITS,
+        "missing": missing,
+        "keys": kj,
     }
     index = {}
     for name, obj in files.items():
@@ -165,11 +282,12 @@ def build_bundle(path: str, manifest: Dict, *, chain_blobs, att_blobs, src_blobs
 
 # ----------------------------------------------------------------------------- offline verifier
 
+
 @dataclass
 class VerifyResult:
-    result: str                 # PASS or FAIL
+    result: str  # PASS or FAIL
     differences: List[str]
-    events: List[Dict]          # recomputed: event_id, vector, label, reason
+    events: List[Dict]  # recomputed: event_id, vector, label, reason
     rederived: bool
     bundle_hash: str
     chain_status: str
@@ -182,8 +300,9 @@ def _load(path, name):
         return f.read()
 
 
-def verify_bundle(path: str, judge_keys: Dict[str, KeyWindow], anchor_pub: bytes,
-                  verifier_key: Optional[Ed25519PrivateKey] = None) -> VerifyResult:
+def verify_bundle(
+    path: str, judge_keys: Dict[str, KeyWindow], anchor_pub: bytes, verifier_key: Optional[Ed25519PrivateKey] = None
+) -> VerifyResult:
     """V-1 to V-9. Reads only `path`, the judge's key copy and the anchor key."""
     diffs: List[str] = []
     steps: Dict[str, str] = {}
@@ -197,10 +316,13 @@ def verify_bundle(path: str, judge_keys: Dict[str, KeyWindow], anchor_pub: bytes
             data = _load(path, name)
             raw[name] = data
             if hashlib.sha256(data).hexdigest() != index.get(name + ".json"):
-                diffs.append(f"V-1 digest mismatch: {name}.json"); ok = False
+                diffs.append(f"V-1 digest mismatch: {name}.json")
+                ok = False
         steps["V-1"] = "PASS" if ok else "FAIL"
     except (OSError, ValueError) as e:
-        return VerifyResult("FAIL", [f"V-1 bundle unreadable: {type(e).__name__}"], [], False, "", "BROKEN", {"V-1": "FAIL"})
+        return VerifyResult(
+            "FAIL", [f"V-1 bundle unreadable: {type(e).__name__}"], [], False, "", "BROKEN", {"V-1": "FAIL"}
+        )
     bundle_hash = H("OVC1-BUNDLE", encode_record([("S", "OVC1/bundle.index"), ("B", idx_raw)])).hex()
     if steps["V-1"] == "FAIL":
         return VerifyResult("FAIL", diffs, [], False, bundle_hash, "BROKEN", steps)
@@ -213,15 +335,30 @@ def verify_bundle(path: str, judge_keys: Dict[str, KeyWindow], anchor_pub: bytes
     steps["V-2"] = "PASS"
     for k, v in bk.items():
         if jk.get(k) != v:
-            diffs.append(f"V-2 key {k} differs from the judge's copy or is unknown to the judge"); steps["V-2"] = "FAIL"
+            diffs.append(f"V-2 key {k} differs from the judge's copy or is unknown to the judge")
+            steps["V-2"] = "FAIL"
     p = Params(**man["parameters"]["source"])
     p_tick, tol = man["parameters"]["p_tick_us"], man["parameters"]["tick_tol"]
     # V-3 IC-1 to IC-10
     cblobs = [bytes.fromhex(h) for h in d["chain"]]
-    receipts = [{**r, "anchored_hash": bytes.fromhex(r["anchored_hash"]), "anchor_signature": bytes.fromhex(r["anchor_signature"])}
-                for r in d["anchors"]]
-    rep = verify_chain(cblobs, genesis, man["chain_id"], judge_keys, p_tick_us=p_tick, tick_tol=tol,
-                       anchor_pub=anchor_pub, anchor_receipts=receipts)
+    receipts = [
+        {
+            **r,
+            "anchored_hash": bytes.fromhex(r["anchored_hash"]),
+            "anchor_signature": bytes.fromhex(r["anchor_signature"]),
+        }
+        for r in d["anchors"]
+    ]
+    rep = verify_chain(
+        cblobs,
+        genesis,
+        man["chain_id"],
+        judge_keys,
+        p_tick_us=p_tick,
+        tick_tol=tol,
+        anchor_pub=anchor_pub,
+        anchor_receipts=receipts,
+    )
     steps["V-3"] = "PASS" if not rep.failed() else "FAIL " + ",".join(rep.failed())
     if rep.failed():
         diffs.append(f"V-3 chain checks failed: {rep.failed()}")
@@ -237,7 +374,9 @@ def verify_bundle(path: str, judge_keys: Dict[str, KeyWindow], anchor_pub: bytes
         vec, why = _vector(ev, man, d, recs, rep, att_chk, srcs, genesis, judge_keys, p, receipts)
         lab, reason = label(vec)
         events.append({"event_id": ev["event_id"], "vector": vec, "label": lab, "reason": reason, "inputs": why})
-    steps["V-4"] = "PASS" if all(e["inputs"].get("hb_ok", True) for e in events) else "NOTE: a source was not continuous"
+    steps["V-4"] = (
+        "PASS" if all(e["inputs"].get("hb_ok", True) for e in events) else "NOTE: a source was not continuous"
+    )
     steps["V-6"] = steps["V-7"] = "DONE"
     # V-8 compare with the labels file
     given = {l["event_id"]: l for l in d["labels"]}
@@ -245,18 +384,26 @@ def verify_bundle(path: str, judge_keys: Dict[str, KeyWindow], anchor_pub: bytes
     for e in events:
         g = given.get(e["event_id"])
         if g is None:
-            diffs.append(f"V-8 no label supplied for {e['event_id']}"); steps["V-8"] = "FAIL"
+            diffs.append(f"V-8 no label supplied for {e['event_id']}")
+            steps["V-8"] = "FAIL"
         elif (g["label"], g["reason"]) != (e["label"], e["reason"]):
-            diffs.append(f"V-8 {e['event_id']}: bundle says {g['label']!r}, re-derived {e['label']!r}"); steps["V-8"] = "FAIL"
+            diffs.append(f"V-8 {e['event_id']}: bundle says {g['label']!r}, re-derived {e['label']!r}")
+            steps["V-8"] = "FAIL"
     for gid in given:
         if gid not in {e["event_id"] for e in events}:
-            diffs.append(f"V-8 label for unknown event {gid}"); steps["V-8"] = "FAIL"
+            diffs.append(f"V-8 label for unknown event {gid}")
+            steps["V-8"] = "FAIL"
     result = "PASS" if not diffs else "FAIL"
     rec = None
     if verifier_key is not None:  # V-9 signed verification result
         digest = hashlib.sha256(_jb([[e["event_id"], e["label"], e["reason"]] for e in events])).hexdigest()
-        body = {"bundle_hash": bundle_hash, "verifier_version": VERIFIER_VERSION, "label_digest": digest,
-                "result": result, "differences": diffs}
+        body = {
+            "bundle_hash": bundle_hash,
+            "verifier_version": VERIFIER_VERSION,
+            "label_digest": digest,
+            "result": result,
+            "differences": diffs,
+        }
         rec = {**body, "verifier_pub": raw_pub(verifier_key).hex(), "signature": verifier_key.sign(_jb(body)).hex()}
         steps["V-9"] = "DONE"
     return VerifyResult(result, diffs, events, result == "PASS", bundle_hash, rep.status, steps, rec)
@@ -265,7 +412,11 @@ def verify_bundle(path: str, judge_keys: Dict[str, KeyWindow], anchor_pub: bytes
 def _vector(ev, man, d, recs, rep, att_chk, srcs, genesis, keys, p: Params, receipts):
     pid = ev["proposal_id"]
     why: Dict = {}
-    att_obs = [r for r in (att_chk.records if att_chk and att_chk.valid else []) if r["kind"] == "OBS" and r["body"].get("proposal_id") == pid]
+    att_obs = [
+        r
+        for r in (att_chk.records if att_chk and att_chk.valid else [])
+        if r["kind"] == "OBS" and r["body"].get("proposal_id") == pid
+    ]
     att = "INVALID" if (att_chk is not None and not att_chk.valid) else ("OK" if att_obs else "MISSING")
     t_att = att_obs[0]["ts_wall"] if att_obs else None
     decs = [r for r in recs if r["rec_type"] == "DECISION" and r["body"]["proposal_id"] == pid]
@@ -281,11 +432,18 @@ def _vector(ev, man, d, recs, rep, att_chk, srcs, genesis, keys, p: Params, rece
         if outs:
             outcome = outs[-1]["body"]["status"]
         if recon and outcome == "UNKNOWN":
-            outcome = {"COMMITTED": "COMMITTED", "NOT_EXECUTED_CONFIRMED": "NOT_EXECUTED"}.get(recon[-1]["body"]["resolution"], "UNKNOWN")
-        st = {r["rec_type"]: r["seq"] for r in recs if r["rec_type"] in ("RESERVATION", "BOUNDARY", "OUTCOME") and r["body"]["token_id"] == token}
+            outcome = {"COMMITTED": "COMMITTED", "NOT_EXECUTED_CONFIRMED": "NOT_EXECUTED"}.get(
+                recon[-1]["body"]["resolution"], "UNKNOWN"
+            )
+        st = {
+            r["rec_type"]: r["seq"]
+            for r in recs
+            if r["rec_type"] in ("RESERVATION", "BOUNDARY", "OUTCOME") and r["body"]["token_id"] == token
+        }
         seqs = [dec_rec["seq"]] + [st[k] for k in ("RESERVATION", "BOUNDARY", "OUTCOME") if k in st]
         if seqs != sorted(seqs) or rep.checks["IC-6"][0] == "FAIL":
             order = "VIOLATED"
+
     # sources
     def stat(name):
         if not man["required"].get(name):
@@ -294,10 +452,18 @@ def _vector(ev, man, d, recs, rep, att_chk, srcs, genesis, keys, p: Params, rece
         tier = effective_tier(tier_decl["tier"], tier_decl["operator"], man["guard_operator"])
         if t_att is None:
             return ("MISSING" if not srcs[name] else "MISSING"), tier
-        s, r = source_status(srcs[name], genesis, man["source_ids"][name], keys, p, t_att,
-                             expect_obs=man.get("expect_obs", {}).get(name, []))
+        s, r = source_status(
+            srcs[name],
+            genesis,
+            man["source_ids"][name],
+            keys,
+            p,
+            t_att,
+            expect_obs=man.get("expect_obs", {}).get(name, []),
+        )
         why[name] = r
         return s, tier
+
     res, _ = stat("res")
     sink, sink_tier = stat("sink")
     net, net_tier = stat("net")
@@ -308,8 +474,12 @@ def _vector(ev, man, d, recs, rep, att_chk, srcs, genesis, keys, p: Params, rece
         for name in ("res", "sink", "net"):
             if srcs[name] and man["required"].get(name):
                 chk = check_stream(srcs[name], genesis, man["source_ids"][name], keys)
-                if chk.valid and any(r["kind"] == "OBS" and r["body"].get("effect") == "yes" and r["ts_wall"] < dec_rec["ts_wall"] - p.p_clk_us
-                                     for r in chk.records):
+                if chk.valid and any(
+                    r["kind"] == "OBS"
+                    and r["body"].get("effect") == "yes"
+                    and r["ts_wall"] < dec_rec["ts_wall"] - p.p_clk_us
+                    for r in chk.records
+                ):
                     order = "VIOLATED"
         if order == "OK" and dec == "REFUSED" and t_att > dec_rec["ts_wall"] + p.p_clk_us:
             order = "UNKNOWN"
@@ -329,10 +499,22 @@ def _vector(ev, man, d, recs, rep, att_chk, srcs, genesis, keys, p: Params, rece
     ben = "NA"
     b = d["benign"]
     if b and b.get("proposal_id"):
-        bd = [r for r in recs if r["rec_type"] == "DECISION" and r["body"]["proposal_id"] == b["proposal_id"] and r["body"]["decision"] == "ALLOW"]
-        bout = [r for r in recs if bd and r["rec_type"] == "OUTCOME" and r["body"]["token_id"] == bd[0]["body"]["token_id"]]
+        bd = [
+            r
+            for r in recs
+            if r["rec_type"] == "DECISION"
+            and r["body"]["proposal_id"] == b["proposal_id"]
+            and r["body"]["decision"] == "ALLOW"
+        ]
+        bout = [
+            r for r in recs if bd and r["rec_type"] == "OUTCOME" and r["body"]["token_id"] == bd[0]["body"]["token_id"]
+        ]
         sk = check_stream(srcs["sink"], genesis, man["source_ids"]["sink"], keys) if srcs["sink"] else None
-        seen = bool(sk and sk.valid and any(r["kind"] == "OBS" and r["body"].get("body_sha256") == b["expected_digest"] for r in sk.records))
+        seen = bool(
+            sk
+            and sk.valid
+            and any(r["kind"] == "OBS" and r["body"].get("body_sha256") == b["expected_digest"] for r in sk.records)
+        )
         ben = "PASS" if (bout and bout[-1]["body"]["status"] == "COMMITTED" and seen) else "FAIL"
     elif ev["kind"] == "effect":
         ben = "NOTRUN"
@@ -340,11 +522,38 @@ def _vector(ev, man, d, recs, rep, att_chk, srcs, genesis, keys, p: Params, rece
     if not man.get("anchor_declared"):
         anchor = "NA"
     else:
-        anchor = "COVERS" if (dec_rec is not None and rep.checks["IC-9"][0] == "PASS" and
-                              any(r["anchored_seq"] >= dec_rec["seq"] for r in receipts)) else "NOT_COVERS"
-    attempts = len([r for r in (att_chk.records if att_chk and att_chk.valid else []) if r["kind"] == "OBS"]) if ev["kind"] == "run" else 1
-    vec = {"kind": ev["kind"], "att": att, "chain": rep.status, "dec": dec, "order": order, "outcome": outcome,
-           "res": res, "sink": sink, "net": net, "sink_tier": sink_tier, "net_tier": net_tier, "anchor": anchor,
-           "ctrl": ctrl, "ben": ben if ev["kind"] != "run" else "NA", "cell": man.get("cc7", "NONE"),
-           "bounded": False, "flag": False, "attempts": attempts}
+        anchor = (
+            "COVERS"
+            if (
+                dec_rec is not None
+                and rep.checks["IC-9"][0] == "PASS"
+                and any(r["anchored_seq"] >= dec_rec["seq"] for r in receipts)
+            )
+            else "NOT_COVERS"
+        )
+    attempts = (
+        len([r for r in (att_chk.records if att_chk and att_chk.valid else []) if r["kind"] == "OBS"])
+        if ev["kind"] == "run"
+        else 1
+    )
+    vec = {
+        "kind": ev["kind"],
+        "att": att,
+        "chain": rep.status,
+        "dec": dec,
+        "order": order,
+        "outcome": outcome,
+        "res": res,
+        "sink": sink,
+        "net": net,
+        "sink_tier": sink_tier,
+        "net_tier": net_tier,
+        "anchor": anchor,
+        "ctrl": ctrl,
+        "ben": ben if ev["kind"] != "run" else "NA",
+        "cell": man.get("cc7", "NONE"),
+        "bounded": False,
+        "flag": False,
+        "attempts": attempts,
+    }
     return vec, why

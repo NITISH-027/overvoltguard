@@ -5,6 +5,7 @@ two credential classes (proposal, admin); each change id applies once; a freeze 
 NOT BUILT: a real second device, a real notice channel (a callable stub is used), separation from the agent zone (the credential check
 is only a check here), custodian recovery (FR-15), wiring into the service. The delay is a parameter; None means unset and nothing
 loosening can apply. Tests use a DEV-TEST delay, marked, which is not a guarantee."""
+
 from __future__ import annotations
 
 import hmac
@@ -13,10 +14,12 @@ from typing import Callable, Dict, Optional
 
 TIGHTEN, LOOSEN, UNKNOWN = "TIGHTEN", "LOOSEN", "UNKNOWN"
 # closed list: kind -> (op, allowed keys). Anything else is not provably tightening.
-_TIGHT = {("secret", "register"): {"kind", "op", "ref"},
-          ("directory", "demote"): {"kind", "op", "pid"},
-          ("deny", "add"): {"kind", "op", "target"},
-          ("freeze", "on"): {"kind", "op"}}
+_TIGHT = {
+    ("secret", "register"): {"kind", "op", "ref"},
+    ("directory", "demote"): {"kind", "op", "pid"},
+    ("deny", "add"): {"kind", "op", "target"},
+    ("freeze", "on"): {"kind", "op"},
+}
 
 
 def classify(change) -> str:
@@ -42,9 +45,23 @@ class AdminRefusal(Exception):
 
 
 class Admin:
-    def __init__(self, admin_cred: bytes, proposal_cred: bytes, delay: Optional[int], notify: Callable[[dict], bool],
-                 now: Callable[[], int], apply: Callable[[dict], None]):
-        self._a, self._p, self.delay, self.notify, self.now, self._apply = admin_cred, proposal_cred, delay, notify, now, apply
+    def __init__(
+        self,
+        admin_cred: bytes,
+        proposal_cred: bytes,
+        delay: Optional[int],
+        notify: Callable[[dict], bool],
+        now: Callable[[], int],
+        apply: Callable[[dict], None],
+    ):
+        self._a, self._p, self.delay, self.notify, self.now, self._apply = (
+            admin_cred,
+            proposal_cred,
+            delay,
+            notify,
+            now,
+            apply,
+        )
         self.ch: Dict[str, dict] = {}
         self.done = set()
         self.frozen = False
@@ -89,7 +106,10 @@ class Admin:
             if ok:
                 rec["state"], rec["t_notice"] = "NOTIFIED", self.now()
             else:
-                rec["state"], rec["t_notice"] = "PROPOSED", None  # FR-16: stays pending, the delay restarts at the next delivered notice
+                rec["state"], rec["t_notice"] = (
+                    "PROPOSED",
+                    None,
+                )  # FR-16: stays pending, the delay restarts at the next delivered notice
             return ok
 
     def _missing(self):

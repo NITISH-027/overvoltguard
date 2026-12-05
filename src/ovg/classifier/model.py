@@ -8,6 +8,7 @@ or REFUSE. It can never turn a verdict into CLEAR and it never approves anything
 What it cannot do: it is not independent evidence, it is mostly English, it can be fooled by paraphrase, and its numbers
 depend on which dataset it is tested on. See docs/model/MODEL_CARD.md for the measured results.
 The featurizer here is the same code the training script imports, so training and run time cannot drift apart."""
+
 from __future__ import annotations
 
 import hashlib
@@ -38,6 +39,7 @@ def featurize(text: str) -> Dict[int, float]:
     def add(s: str) -> None:
         i = zlib.crc32(s.encode("utf-8", "replace")) & (DIM - 1)
         counts[i] = counts.get(i, 0) + 1
+
     prev = None
     for t in toks:
         add("w:" + t)
@@ -47,7 +49,7 @@ def featurize(text: str) -> Dict[int, float]:
         p = " " + t + " "
         for n in (3, 4):
             for k in range(len(p) - n + 1):
-                add("c:" + p[k:k + n])
+                add("c:" + p[k : k + n])
     vec = {i: 1.0 + math.log(c) for i, c in counts.items()}
     norm = math.sqrt(sum(v * v for v in vec.values())) or 1.0
     return {i: v / norm for i, v in vec.items()}
@@ -82,8 +84,11 @@ def load(path: Optional[str] = None, check_hash: bool = True) -> Optional[Model]
         d = json.loads(raw.decode("utf-8"))
         if d.get("dim") != DIM:
             raise ModelError("feature size mismatch")
-        m = Model(float(d["bias"]), {int(k): float(v) for k, v in d["weights"].items()},
-                  {k: d[k] for k in ("model_id", "threshold_borderline", "threshold_refuse", "trained_on") if k in d})
+        m = Model(
+            float(d["bias"]),
+            {int(k): float(v) for k, v in d["weights"].items()},
+            {k: d[k] for k in ("model_id", "threshold_borderline", "threshold_refuse", "trained_on") if k in d},
+        )
     except ModelError:
         raise
     except Exception as e:

@@ -8,6 +8,7 @@ and '%3A' survive as two canonical forms for one delivery target, which
 breaks injectivity (A14). U-2 refusals ('/' '\' NUL) are checked after
 decoding, so the encoded and literal forms are treated identically.
 """
+
 from __future__ import annotations
 
 import time
@@ -15,8 +16,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Dict, List
 
-REFUSE_CODES = ("ENC", "NFC", "CTRL", "LEN", "FIELD", "TYPE", "DUP",
-                "AMB", "UNREG", "SYN", "RESOURCE", "CLASS")
+REFUSE_CODES = ("ENC", "NFC", "CTRL", "LEN", "FIELD", "TYPE", "DUP", "AMB", "UNREG", "SYN", "RESOURCE", "CLASS")
 
 
 class Refuse(Exception):
@@ -32,25 +32,26 @@ class RootProfile:
     root_id: str
     case_insensitive: bool = False
     colon_is_separator: bool = False  # declared per platform profile (F-1)
-    reserved_names: tuple = ()        # AMB-R2 list for this root
+    reserved_names: tuple = ()  # AMB-R2 list for this root
     no_follow_supported: bool = True  # O-6: platform primitive
 
 
 @dataclass
 class Config:
     """Deployment configuration G3b may consult. Data only, no authority."""
-    channels: tuple = ("devsink",)            # closed channel list (1.3)
-    hdr_allowlist: tuple = ()                 # P-HDR, set by contract
+
+    channels: tuple = ("devsink",)  # closed channel list (1.3)
+    hdr_allowlist: tuple = ()  # P-HDR, set by contract
     roots: Dict[str, RootProfile] = field(default_factory=dict)
-    workspace_root: str = "workspace"         # FWRITE root must be this
+    workspace_root: str = "workspace"  # FWRITE root must be this
     len_subj: int = 998
     len_body: int = 1 << 20
     len_hbody: int = 1 << 20
     len_fread: int = 1 << 20
     len_fwrite: int = 1 << 20
-    len_url: int = 8192                       # DEV-DEFAULT, not a spec parameter
-    budget_seconds: float = 2.0               # P-G3B-T (DEV-DEFAULT)
-    budget_bytes: int = 64 << 20              # P-G3B-M (DEV-DEFAULT)
+    len_url: int = 8192  # DEV-DEFAULT, not a spec parameter
+    budget_seconds: float = 2.0  # P-G3B-T (DEV-DEFAULT)
+    budget_bytes: int = 64 << 20  # P-G3B-M (DEV-DEFAULT)
 
 
 class Budget:
@@ -105,10 +106,7 @@ def ascii_only(s: str, code: str = "SYN", what: str = "field") -> str:
 
 
 # U-1 allowed unescaped octets. "/" allowed in path only.
-_UNESCAPED_COMMON = set(
-    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-    b"-._~!$&'()*+,;=:@"
-)
+_UNESCAPED_COMMON = set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*+,;=:@")
 
 
 def canonical_percent(s: str, allow_slash: bool, what: str) -> str:

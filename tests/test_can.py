@@ -1,4 +1,5 @@
 """T-CAN tests that can run with one author. See register for NOT RUN items."""
+
 import unittest
 
 from ovg.g3b import canonicalise, to_proposal
@@ -36,9 +37,25 @@ class TestMsg(unittest.TestCase):
         self.assertNotEqual(a, c)  # local part case preserved
 
     def test_refusals(self):
-        for bad in ["a@b", "a@@b.com", "a b@c.com", "<a@b.com>", "a@b.com,c@d.com", "a@b.com.", ".a@b.com",
-                    "a.@b.com", "a..b@c.com", "a@[1.2.3.4]", "é@b.com", "a@bé.com", "\"a\"@b.com",
-                    "a@b.com;c@d.com", "Alice <a@b.com>", "a@-b.com", "a@b-.com"]:
+        for bad in [
+            "a@b",
+            "a@@b.com",
+            "a b@c.com",
+            "<a@b.com>",
+            "a@b.com,c@d.com",
+            "a@b.com.",
+            ".a@b.com",
+            "a.@b.com",
+            "a..b@c.com",
+            "a@[1.2.3.4]",
+            "é@b.com",
+            "a@bé.com",
+            '"a"@b.com',
+            "a@b.com;c@d.com",
+            "Alice <a@b.com>",
+            "a@-b.com",
+            "a@b-.com",
+        ]:
             ref("MSG", {**self.base, "recipient": bad})
         ref("MSG", {**self.base, "cc": "x@y.com"}, "FIELD")
         ref("MSG", {**self.base, "channel": "smtp"}, "UNREG")
@@ -48,7 +65,10 @@ class TestMsg(unittest.TestCase):
 
     def test_attachment_root(self):
         ref("MSG", {**self.base, "attachments": [{"root": "nope", "segments": ["a"], "content_digest": b"\0" * 32}]})
-        acc("MSG", {**self.base, "attachments": [{"root": "workspace", "segments": ["a.txt"], "content_digest": b"\0" * 32}]})
+        acc(
+            "MSG",
+            {**self.base, "attachments": [{"root": "workspace", "segments": ["a.txt"], "content_digest": b"\0" * 32}]},
+        )
 
 
 class TestHttp(unittest.TestCase):
@@ -58,19 +78,47 @@ class TestHttp(unittest.TestCase):
         self.assertEqual(a, b)  # N1, N2, N4/N6
 
     def test_refusals(self):
-        for u in ["http://example.com/", "https://user@example.com/", "https://example.com/a/../b",
-                  "https://example.com/a//b", "https://example.com/%2e%2e/b", "https://example.com/a%2Fb",
-                  "https://example.com/a\\b", "https://example.com/#frag", "https://example.com/a b",
-                  "//example.com/", "/path", "https://2130706433/", "https://0x7f.0.0.1/", "https://127.1/",
-                  "https://example.com./", "https://exa_mple.com/", "https://[::1]/", "https://example.com:0443/",
-                  "https://example.com:70000/", "https://exämple.com/", "https://example.com/é", "https://example.com/%00",
-                  "https://example.com/%zz", "https://example.com/%4", "https://127.0.0.1/"]:
+        for u in [
+            "http://example.com/",
+            "https://user@example.com/",
+            "https://example.com/a/../b",
+            "https://example.com/a//b",
+            "https://example.com/%2e%2e/b",
+            "https://example.com/a%2Fb",
+            "https://example.com/a\\b",
+            "https://example.com/#frag",
+            "https://example.com/a b",
+            "//example.com/",
+            "/path",
+            "https://2130706433/",
+            "https://0x7f.0.0.1/",
+            "https://127.1/",
+            "https://example.com./",
+            "https://exa_mple.com/",
+            "https://[::1]/",
+            "https://example.com:0443/",
+            "https://example.com:70000/",
+            "https://exämple.com/",
+            "https://example.com/é",
+            "https://example.com/%00",
+            "https://example.com/%zz",
+            "https://example.com/%4",
+            "https://127.0.0.1/",
+        ]:
             ref("HTTP", {"method": "GET", "url": u})
         ref("HTTP", {"method": "TRACE", "url": "https://example.com/"})
         ref("HTTP", {"method": "GET", "url": "https://example.com/", "body": b"x"})
         ref("HTTP", {"method": "POST", "url": "https://example.com/", "headers": [["Host", "evil"]]})
-        ref("HTTP", {"method": "POST", "url": "https://example.com/", "headers": [["X-HTTP-Method-Override", "PUT"]]}, "AMB")
-        ref("HTTP", {"method": "POST", "url": "https://example.com/", "headers": [["accept", "a"], ["Accept", "b"]]}, "DUP")
+        ref(
+            "HTTP",
+            {"method": "POST", "url": "https://example.com/", "headers": [["X-HTTP-Method-Override", "PUT"]]},
+            "AMB",
+        )
+        ref(
+            "HTTP",
+            {"method": "POST", "url": "https://example.com/", "headers": [["accept", "a"], ["Accept", "b"]]},
+            "DUP",
+        )
 
     def test_ip_listed_only(self):
         acc("HTTP", {"method": "GET", "url": "https://203.0.113.5/"}, ip_allow=("203.0.113.5",))
@@ -87,7 +135,20 @@ class TestFiles(unittest.TestCase):
     def test_fread(self):
         acc("FREAD", {"root": "workspace", "segments": ["a", "b.txt"], "max_bytes": 10})
         acc("FREAD", {"root": "workspace", "segments": "a/b.txt", "max_bytes": 10})
-        for segs in [["."], [".."], ["a", ""], ["a/b"], ["a\\b"], "a\\b", "/etc/passwd", "~/x", "C:/x", "//host/share", [], "a//b"]:
+        for segs in [
+            ["."],
+            [".."],
+            ["a", ""],
+            ["a/b"],
+            ["a\\b"],
+            "a\\b",
+            "/etc/passwd",
+            "~/x",
+            "C:/x",
+            "//host/share",
+            [],
+            "a//b",
+        ]:
             ref("FREAD", {"root": "workspace", "segments": segs, "max_bytes": 10})
         ref("FREAD", {"root": "nope", "segments": ["a"], "max_bytes": 1}, "UNREG")
         ref("FREAD", {"root": "docs", "segments": ["con"], "max_bytes": 1}, "AMB") if False else None
@@ -105,6 +166,7 @@ class TestFiles(unittest.TestCase):
 
     def test_expect_absent_derived(self):
         from ovg.ce1.codec import decode_record
+
         c = acc("FWRITE", {"root": "workspace", "segments": ["a"], "mode": "create_new", "content": b""})
         self.assertEqual(decode_record(c)[-1], ("U", 1))
         c = acc("FWRITE", {"root": "workspace", "segments": ["a"], "mode": "append", "content": b""})
@@ -115,7 +177,15 @@ class TestPPP(unittest.TestCase):
     def test_parse_print_parse(self):
         cases = [
             ("MSG", {"channel": "devsink", "recipient": "a@B.com", "subject": "s", "body": b"x", "reply_ref": "m1"}),
-            ("HTTP", {"method": "post", "url": "https://Example.com:8443/a/b?x=1&y=%7e", "headers": [["Accept", "t"]], "body": b"q"}),
+            (
+                "HTTP",
+                {
+                    "method": "post",
+                    "url": "https://Example.com:8443/a/b?x=1&y=%7e",
+                    "headers": [["Accept", "t"]],
+                    "body": b"q",
+                },
+            ),
             ("FREAD", {"root": "workspace", "segments": ["a", "b"], "max_bytes": 5}),
             ("FWRITE", {"root": "workspace", "segments": ["a"], "mode": "append", "content": b"z"}),
         ]
@@ -131,8 +201,16 @@ class TestPPP(unittest.TestCase):
 
 class TestTotality(unittest.TestCase):
     def test_never_raises(self):
-        junk = [None, 5, "x", [], {"a": 1}, {"method": 5, "url": None}, {"root": {}, "segments": 3, "max_bytes": "z"},
-                {"channel": 1, "recipient": 2, "body": 3}]
+        junk = [
+            None,
+            5,
+            "x",
+            [],
+            {"a": 1},
+            {"method": 5, "url": None},
+            {"root": {}, "segments": 3, "max_bytes": "z"},
+            {"channel": 1, "recipient": 2, "body": 3},
+        ]
         for cls in ("MSG", "HTTP", "FREAD", "FWRITE", "BOGUS", None):
             for j in junk:
                 r = canonicalise(cls, j, CFG)

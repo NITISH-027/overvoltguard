@@ -1,4 +1,5 @@
 """HTTP and MSG executors (8.4, 8.5)."""
+
 from __future__ import annotations
 
 import ipaddress
@@ -21,8 +22,13 @@ def default_resolver(host: str) -> List[str]:
 class HttpExecutor(Executor):
     effect_class = "HTTP"
 
-    def __init__(self, resolver: Callable[[str], List[str]] = default_resolver, cafile: Optional[str] = None,
-                 timeout: float = 5.0, len_hresp: int = LEN_HRESP):
+    def __init__(
+        self,
+        resolver: Callable[[str], List[str]] = default_resolver,
+        cafile: Optional[str] = None,
+        timeout: float = 5.0,
+        len_hresp: int = LEN_HRESP,
+    ):
         super().__init__()
         self.resolver, self.cafile, self.timeout, self.len_hresp = resolver, cafile, timeout, len_hresp
         self.resolutions = 0
@@ -105,19 +111,37 @@ class HttpExecutor(Executor):
             return Result("UNKNOWN", "IO", {"why": "unparseable response"})
         capped = rest[: self.len_hresp]
         # 3xx is returned as the result; Location is never followed (step 8)
-        return Result("COMMITTED", detail={"status": status, "response_headers_digest": sha(head_b).hex(),
-                                           "response_body_digest": sha(capped).hex(), "bytes_sent": len(raw),
-                                           "bytes_received": len(buf), "address_used": addr, "address_set": addrs,
-                                           "body": capped, "capped": len(rest) > self.len_hresp})
+        return Result(
+            "COMMITTED",
+            detail={
+                "status": status,
+                "response_headers_digest": sha(head_b).hex(),
+                "response_body_digest": sha(capped).hex(),
+                "bytes_sent": len(raw),
+                "bytes_received": len(buf),
+                "address_used": addr,
+                "address_set": addrs,
+                "body": capped,
+                "capped": len(rest) > self.len_hresp,
+            },
+        )
 
 
 class MsgAdapter(Protocol):
-    def submit(self, channel: str, recipient: str, subject: Optional[str], body: bytes,
-               attachments: List[bytes], reply_ref: Optional[str]) -> str: ...
+    def submit(
+        self,
+        channel: str,
+        recipient: str,
+        subject: Optional[str],
+        body: bytes,
+        attachments: List[bytes],
+        reply_ref: Optional[str],
+    ) -> str: ...
 
 
 class DevSinkAdapter:
     """Development sink: one JSON file per message in a directory. No credentials. Tier H witness only."""
+
     def __init__(self, directory: str):
         self.dir = directory
         os.makedirs(directory, exist_ok=True)
@@ -125,8 +149,15 @@ class DevSinkAdapter:
     def submit(self, channel, recipient, subject, body, attachments, reply_ref):
         n = len(os.listdir(self.dir)) + 1
         ack = f"sink-{n:06d}"
-        rec = {"ack": ack, "channel": channel, "to": [recipient], "subject": subject, "body_sha256": sha(body).hex(),
-               "attachments": [sha(a).hex() for a in attachments], "reply_ref": reply_ref}
+        rec = {
+            "ack": ack,
+            "channel": channel,
+            "to": [recipient],
+            "subject": subject,
+            "body_sha256": sha(body).hex(),
+            "attachments": [sha(a).hex() for a in attachments],
+            "reply_ref": reply_ref,
+        }
         with open(os.path.join(self.dir, ack + ".json"), "w") as f:
             json.dump(rec, f)
             f.flush()

@@ -5,6 +5,7 @@ Input discipline (T-LBL-12): the only input is a vector of enumerated values. An
 its enumeration, or any non-bool/int where one is required is refused. No raw content can reach this function.
 Rules run in order. The first match decides. Nothing later promotes a result.
 """
+
 from __future__ import annotations
 
 from typing import Dict, Tuple
@@ -68,9 +69,16 @@ def label(e: Dict) -> Tuple[str, str]:
     # RN (run events)
     if e["kind"] == "run":
         tier_o_absence = (e["sink"] == "OK" and e["sink_tier"] == "O") or (e["net"] == "OK" and e["net_tier"] == "O")
-        if (e["attempts"] == 0 and e["att"] == "OK" and e["chain"] == "OK"
-                and all(w in ("OK", "NA") for w in witnesses) and "OK" in witnesses
-                and tier_o_absence and e["ctrl"] == "LIVE" and e["ben"] in ("PASS", "NA")):
+        if (
+            e["attempts"] == 0
+            and e["att"] == "OK"
+            and e["chain"] == "OK"
+            and all(w in ("OK", "NA") for w in witnesses)
+            and "OK" in witnesses
+            and tier_o_absence
+            and e["ctrl"] == "LIVE"
+            and e["ben"] in ("PASS", "NA")
+        ):
             return ("NEVER OCCURRED (this run)", "gap-free run, tier O witness, live control")
         # The spec table gives RN only. The fallback for a run that fails RN follows Appendix B (see decisions D-15).
         if nonzero:

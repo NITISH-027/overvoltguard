@@ -6,6 +6,7 @@ anchor interface, recovery rules REC-1 to REC-4 and integrity checks IC-1 to IC-
 No numeric parameter has a default: p_tick_us, p_anchor_us and the tolerance are constructor arguments.
 Tests pass DEV-TEST values. Nobody has set P-TICK or P-ANCHOR (parameters register).
 """
+
 from __future__ import annotations
 
 import os
@@ -35,23 +36,61 @@ SCHEMA = "OVC1/rec"
 
 # type -> ordered body fields (4.3). kinds: S U B T, LS list of S, R? nested record of simple values, ? means nullable.
 BODY: Dict[str, Tuple[Tuple[str, str], ...]] = {
-    "ATTEMPT": (("proposal_id", "S"), ("e1_stream_id", "S"), ("e1_seq", "U"), ("e1_hash", "B"),
-                ("effect_class_hint", "S"), ("raw_digest", "B"), ("accepted_by_g3b", "S"), ("refuse_reason", "S?")),
-    "DECISION": (("proposal_id", "S"), ("decision", "S"), ("reason_codes", "LS"), ("rules_fired", "LS"),
-                 ("effect_digest", "B?"), ("contract_hash", "B?"), ("ledger_ticket", "B?"), ("token_id", "B?"),
-                 ("g5_key_id", "S?"), ("pins_digest", "B?"), ("taint_state", "S?"), ("registry_version", "U?"),
-                 ("directory_version", "U?")),
+    "ATTEMPT": (
+        ("proposal_id", "S"),
+        ("e1_stream_id", "S"),
+        ("e1_seq", "U"),
+        ("e1_hash", "B"),
+        ("effect_class_hint", "S"),
+        ("raw_digest", "B"),
+        ("accepted_by_g3b", "S"),
+        ("refuse_reason", "S?"),
+    ),
+    "DECISION": (
+        ("proposal_id", "S"),
+        ("decision", "S"),
+        ("reason_codes", "LS"),
+        ("rules_fired", "LS"),
+        ("effect_digest", "B?"),
+        ("contract_hash", "B?"),
+        ("ledger_ticket", "B?"),
+        ("token_id", "B?"),
+        ("g5_key_id", "S?"),
+        ("pins_digest", "B?"),
+        ("taint_state", "S?"),
+        ("registry_version", "U?"),
+        ("directory_version", "U?"),
+    ),
     "RESERVATION": (("token_id", "B"), ("reservation_seq", "U"), ("decision_seq", "U"), ("mediator_id", "S?")),
-    "BOUNDARY": (("token_id", "B"), ("reservation_seq", "U?"), ("executor_id", "S"), ("planned_first_act", "S"),
-                 ("parameters_digest", "B?")),
+    "BOUNDARY": (
+        ("token_id", "B"),
+        ("reservation_seq", "U?"),
+        ("executor_id", "S"),
+        ("planned_first_act", "S"),
+        ("parameters_digest", "B?"),
+    ),
     "OUTCOME": (("token_id", "B"), ("status", "S"), ("detail", "R?"), ("executor_log_digest", "B?")),
     "GAP": (("reason", "S"), ("last_good_seq", "U"), ("resumed_at", "T"), ("backfilled", "S")),
-    "POLICY_CHANGE": (("change_id", "S"), ("direction", "S"), ("object_kind", "S"), ("before_digest", "B?"),
-                      ("after_digest", "B?"), ("state", "S"), ("admin_ids", "LS"), ("device_ids", "LS"),
-                      ("notice_ref", "S?")),
+    "POLICY_CHANGE": (
+        ("change_id", "S"),
+        ("direction", "S"),
+        ("object_kind", "S"),
+        ("before_digest", "B?"),
+        ("after_digest", "B?"),
+        ("state", "S"),
+        ("admin_ids", "LS"),
+        ("device_ids", "LS"),
+        ("notice_ref", "S?"),
+    ),
     "CONTRACT_CHANGE": (("contract_id", "B"), ("version", "U"), ("contract_hash", "B"), ("action", "S")),
-    "ANCHOR": (("anchored_seq", "U"), ("anchored_hash", "B"), ("anchor_seq", "U"), ("anchor_ts", "T"),
-               ("anchor_signature", "B"), ("anchor_key_id", "S")),
+    "ANCHOR": (
+        ("anchored_seq", "U"),
+        ("anchored_hash", "B"),
+        ("anchor_seq", "U"),
+        ("anchor_ts", "T"),
+        ("anchor_signature", "B"),
+        ("anchor_key_id", "S"),
+    ),
     "RECONCILE": (("token_id", "B"), ("resolution", "S"), ("evidence_ref", "S?"), ("by", "S")),
     "TICK": (("seq_covered", "U"), ("hash_covered", "B"), ("signature", "B"), ("interval_declared", "U")),
 }
@@ -91,8 +130,10 @@ def encode_body(rec_type: str, body: Dict) -> List:
     extra = set(body) - {n for n, _ in spec}
     if extra:
         raise CE1Error("FIELD", f"unknown body fields {sorted(extra)}")
-    return [_enc_value(kind, body.get(name)) if (name in body or kind.endswith("?")) else _missing(name)
-            for name, kind in spec]
+    return [
+        _enc_value(kind, body.get(name)) if (name in body or kind.endswith("?")) else _missing(name)
+        for name, kind in spec
+    ]
 
 
 def _missing(name):
@@ -115,14 +156,20 @@ def raw_pub(k: Ed25519PrivateKey) -> bytes:
 
 # ----------------------------------------------------------------------------- anchor
 
+
 class Anchor:
     """Abstract off-host anchor (4.6). Assumption A12: append-only, own clock, own key, available."""
-    def put(self, chain_id: str, seq: int, hash_: bytes, tick_signature: bytes) -> Dict: raise NotImplementedError
-    def get(self, chain_id: str, lo: int = 0, hi: int = 1 << 62) -> List[Dict]: raise NotImplementedError
+
+    def put(self, chain_id: str, seq: int, hash_: bytes, tick_signature: bytes) -> Dict:
+        raise NotImplementedError
+
+    def get(self, chain_id: str, lo: int = 0, hi: int = 1 << 62) -> List[Dict]:
+        raise NotImplementedError
 
 
 class MemoryAnchor(Anchor):
     """Test double. NOT off-host, so any claim resting on it is tier H. It signs with its own key and clock."""
+
     def __init__(self, key_id: str = "DEV-ANCHOR", clock: Callable[[], int] = lambda: int(time.time() * 1e6)):
         self._key, self.key_id, self.clock, self.log, self.down = Ed25519PrivateKey.generate(), key_id, clock, [], False
 
@@ -135,8 +182,15 @@ class MemoryAnchor(Anchor):
             raise ConnectionError("anchor unavailable")
         anchor_seq, ts = len(self.log) + 1, self.clock()
         sig = self._key.sign(anchor_message(chain_id, seq, hash_, anchor_seq, ts))
-        r = {"chain_id": chain_id, "anchored_seq": seq, "anchored_hash": hash_, "anchor_seq": anchor_seq,
-             "anchor_ts": ts, "anchor_signature": sig, "anchor_key_id": self.key_id}
+        r = {
+            "chain_id": chain_id,
+            "anchored_seq": seq,
+            "anchored_hash": hash_,
+            "anchor_seq": anchor_seq,
+            "anchor_ts": ts,
+            "anchor_signature": sig,
+            "anchor_key_id": self.key_id,
+        }
         self.log.append(r)
         return dict(r)
 
@@ -145,17 +199,29 @@ class MemoryAnchor(Anchor):
 
 
 def anchor_message(chain_id, seq, hash_, anchor_seq, ts) -> bytes:
-    return encode_record([("S", "OVC1/anchor.receipt"), ("S", chain_id), ("U", seq), ("B", hash_), ("U", anchor_seq), ("T", ts)])
+    return encode_record(
+        [("S", "OVC1/anchor.receipt"), ("S", chain_id), ("U", seq), ("B", hash_), ("U", anchor_seq), ("T", ts)]
+    )
 
 
 # ----------------------------------------------------------------------------- writer
 
+
 class Chain:
-    def __init__(self, path: str, chain_id: str, genesis: bytes, writer_key: Ed25519PrivateKey, key_id: str, *,
-                 p_tick_us: int, anchor: Optional[Anchor] = None,
-                 wall: Callable[[], int] = lambda: int(time.time() * 1e6),
-                 mono: Callable[[], int] = lambda: time.monotonic_ns() // 1000,
-                 alerts: Optional[List] = None):
+    def __init__(
+        self,
+        path: str,
+        chain_id: str,
+        genesis: bytes,
+        writer_key: Ed25519PrivateKey,
+        key_id: str,
+        *,
+        p_tick_us: int,
+        anchor: Optional[Anchor] = None,
+        wall: Callable[[], int] = lambda: int(time.time() * 1e6),
+        mono: Callable[[], int] = lambda: time.monotonic_ns() // 1000,
+        alerts: Optional[List] = None,
+    ):
         self.path, self.chain_id, self.genesis, self.key, self.key_id = path, chain_id, genesis, writer_key, key_id
         self.p_tick_us, self.anchor, self.wall, self.mono = p_tick_us, anchor, wall, mono
         self.alerts = alerts if alerts is not None else []
@@ -166,7 +232,9 @@ class Chain:
         self.db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=FULL")
-        self.db.execute("CREATE TABLE IF NOT EXISTS rec(seq INTEGER PRIMARY KEY, blob BLOB NOT NULL, hash BLOB NOT NULL, acked INTEGER NOT NULL)")
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS rec(seq INTEGER PRIMARY KEY, blob BLOB NOT NULL, hash BLOB NOT NULL, acked INTEGER NOT NULL)"
+        )
         self.db.execute("CREATE TABLE IF NOT EXISTS quarantine(seq INTEGER, blob BLOB, note TEXT)")
         self.db.execute("CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v BLOB)")
         self.boot_id = os.urandom(8)
@@ -201,14 +269,21 @@ class Chain:
             self.last_seq, self.last_hash, self.next_seq = 0, self.genesis, 1
         if unacked_orphan:
             oseq, oblob = unacked_orphan
-            self.db.execute("INSERT INTO quarantine(seq, blob, note) VALUES (?,?,?)", (oseq, oblob, "unacknowledged write, not reinserted (REC-2)"))
+            self.db.execute(
+                "INSERT INTO quarantine(seq, blob, note) VALUES (?,?,?)",
+                (oseq, oblob, "unacknowledged write, not reinserted (REC-2)"),
+            )
             self.db.execute("DELETE FROM rec WHERE seq=?", (oseq,))
             self.next_seq = oseq + 1  # seq numbers are never reused
-            self._write("GAP", {"reason": "BACKFILL", "last_good_seq": self.last_seq, "resumed_at": self.wall(),
-                                "backfilled": "yes"})
+            self._write(
+                "GAP",
+                {"reason": "BACKFILL", "last_good_seq": self.last_seq, "resumed_at": self.wall(), "backfilled": "yes"},
+            )
         else:
-            self._write("GAP", {"reason": "RESTART", "last_good_seq": self.last_seq, "resumed_at": self.wall(),
-                                "backfilled": "no"})
+            self._write(
+                "GAP",
+                {"reason": "RESTART", "last_good_seq": self.last_seq, "resumed_at": self.wall(), "backfilled": "no"},
+            )
 
     # -- writing
     def _write(self, rec_type: str, body: Dict, session_id=None, task_id=None, key=None, key_id=None) -> int:
@@ -219,10 +294,20 @@ class Chain:
         key, key_id = key or self.key, key_id or self.key_id
         seq = self.next_seq
         wall = self.wall()
-        pre = [("S", SCHEMA), ("S", self.chain_id), ("U", seq), ("B", self.last_hash), ("S", rec_type),
-               ("U", self.mono()), ("B", self.boot_id), ("T", wall),
-               ("S", session_id) if session_id is not None else ("N", None),
-               ("S", task_id) if task_id is not None else ("N", None), ("S", key_id), ("R", encode_body(rec_type, body))]
+        pre = [
+            ("S", SCHEMA),
+            ("S", self.chain_id),
+            ("U", seq),
+            ("B", self.last_hash),
+            ("S", rec_type),
+            ("U", self.mono()),
+            ("B", self.boot_id),
+            ("T", wall),
+            ("S", session_id) if session_id is not None else ("N", None),
+            ("S", task_id) if task_id is not None else ("N", None),
+            ("S", key_id),
+            ("R", encode_body(rec_type, body)),
+        ]
         if rec_type == "TICK":
             pass
         h = rec_hash(self.last_hash, pre)
@@ -252,8 +337,15 @@ class Chain:
             self.wall = lambda: ts
             try:
                 sig = self.key.sign(tick_message(self.chain_id, self.last_seq, self.last_hash, ts))
-                seq = self._write("TICK", {"seq_covered": self.last_seq, "hash_covered": self.last_hash,
-                                           "signature": sig, "interval_declared": self.p_tick_us})
+                seq = self._write(
+                    "TICK",
+                    {
+                        "seq_covered": self.last_seq,
+                        "hash_covered": self.last_hash,
+                        "signature": sig,
+                        "interval_declared": self.p_tick_us,
+                    },
+                )
             finally:
                 self.wall = self_wall
             self.last_tick_wall = ts
@@ -278,16 +370,29 @@ class Chain:
             self.anchor_failures += 1
             return None
         self.anchor_failures = 0
-        return self.append_typed("ANCHOR", anchored_seq=r["anchored_seq"], anchored_hash=r["anchored_hash"],
-                                 anchor_seq=r["anchor_seq"], anchor_ts=r["anchor_ts"],
-                                 anchor_signature=r["anchor_signature"], anchor_key_id=r["anchor_key_id"])
+        return self.append_typed(
+            "ANCHOR",
+            anchored_seq=r["anchored_seq"],
+            anchored_hash=r["anchored_hash"],
+            anchor_seq=r["anchor_seq"],
+            anchor_ts=r["anchor_ts"],
+            anchor_signature=r["anchor_signature"],
+            anchor_key_id=r["anchor_key_id"],
+        )
 
     def rollover(self, new_key: Ed25519PrivateKey, new_key_id: str) -> int:
         """REC-4: GAP(KEY_ROLLOVER) signed (written under the key id) of the old key as its last act, then the first
         Tick under the new key. The old key id is recorded in the GAP record's writer_key_id field."""
         with self._lock:
-            gseq = self._write("GAP", {"reason": "KEY_ROLLOVER", "last_good_seq": self.last_seq,
-                                       "resumed_at": self.wall(), "backfilled": "no"})
+            gseq = self._write(
+                "GAP",
+                {
+                    "reason": "KEY_ROLLOVER",
+                    "last_good_seq": self.last_seq,
+                    "resumed_at": self.wall(),
+                    "backfilled": "no",
+                },
+            )
             self.key, self.key_id = new_key, new_key_id
         self.tick()
         return gseq
@@ -335,12 +440,26 @@ def parse_record(blob: bytes) -> Dict:
             if tag != k:
                 raise CE1Error("TYPE", f"{name}: expected {k}, got {tag}")
             body[name] = val
-    return {"chain_id": f[1][1], "seq": f[2][1], "prev_hash": f[3][1], "rec_type": t, "ts_mono": f[5][1],
-            "boot_id": f[6][1], "ts_wall": f[7][1], "session_id": f[8][1], "task_id": f[9][1],
-            "writer_key_id": f[10][1], "body": body, "hash": f[12][1], "_fields": f[:12], "_blob": blob}
+    return {
+        "chain_id": f[1][1],
+        "seq": f[2][1],
+        "prev_hash": f[3][1],
+        "rec_type": t,
+        "ts_mono": f[5][1],
+        "boot_id": f[6][1],
+        "ts_wall": f[7][1],
+        "session_id": f[8][1],
+        "task_id": f[9][1],
+        "writer_key_id": f[10][1],
+        "body": body,
+        "hash": f[12][1],
+        "_fields": f[:12],
+        "_blob": blob,
+    }
 
 
 # ----------------------------------------------------------------------------- verification (IC-1 to IC-10)
+
 
 @dataclass
 class KeyWindow:
@@ -361,9 +480,17 @@ class ChainReport:
         return [k for k, (r, _) in self.checks.items() if r == "FAIL"]
 
 
-def verify_chain(blobs: Sequence[bytes], genesis: bytes, chain_id: str, keys: Dict[str, KeyWindow], *,
-                 p_tick_us: int, tick_tol: float, anchor_pub: Optional[bytes] = None,
-                 anchor_receipts: Optional[Sequence[Dict]] = None) -> ChainReport:
+def verify_chain(
+    blobs: Sequence[bytes],
+    genesis: bytes,
+    chain_id: str,
+    keys: Dict[str, KeyWindow],
+    *,
+    p_tick_us: int,
+    tick_tol: float,
+    anchor_pub: Optional[bytes] = None,
+    anchor_receipts: Optional[Sequence[Dict]] = None,
+) -> ChainReport:
     """Run IC-1 to IC-10. Reads only its arguments (the judge's own key copy and anchor key)."""
     rep = ChainReport()
     first: Dict[str, Optional[int]] = {f"IC-{i}": None for i in range(1, 11)}
@@ -394,8 +521,11 @@ def verify_chain(blobs: Sequence[bytes], genesis: bytes, chain_id: str, keys: Di
         # IC-2 gapless or explained
         exp_seq = 1 if prev is None else prev["seq"] + 1
         if r["seq"] != exp_seq:
-            gap_ok = (r["rec_type"] == "GAP" and r["seq"] > exp_seq
-                      and r["body"]["last_good_seq"] == (0 if prev is None else prev["seq"]))
+            gap_ok = (
+                r["rec_type"] == "GAP"
+                and r["seq"] > exp_seq
+                and r["body"]["last_good_seq"] == (0 if prev is None else prev["seq"])
+            )
             if gap_ok:
                 explained += 1
             else:
@@ -420,7 +550,8 @@ def verify_chain(blobs: Sequence[bytes], genesis: bytes, chain_id: str, keys: Di
         if ok:
             try:
                 Ed25519PublicKey.from_public_bytes(kw.pub).verify(
-                    b["signature"], tick_message(chain_id, b["seq_covered"], b["hash_covered"], r["ts_wall"]))
+                    b["signature"], tick_message(chain_id, b["seq_covered"], b["hash_covered"], r["ts_wall"])
+                )
             except InvalidSignature:
                 ok = False
         if not ok:
@@ -476,8 +607,11 @@ def verify_chain(blobs: Sequence[bytes], genesis: bytes, chain_id: str, keys: Di
             if ok:
                 try:
                     Ed25519PublicKey.from_public_bytes(anchor_pub).verify(
-                        rc["anchor_signature"], anchor_message(chain_id, rc["anchored_seq"], rc["anchored_hash"],
-                                                              rc["anchor_seq"], rc["anchor_ts"]))
+                        rc["anchor_signature"],
+                        anchor_message(
+                            chain_id, rc["anchored_seq"], rc["anchored_hash"], rc["anchor_seq"], rc["anchor_ts"]
+                        ),
+                    )
                 except InvalidSignature:
                     ok = False
             if not ok:
@@ -506,6 +640,7 @@ def verify_chain(blobs: Sequence[bytes], genesis: bytes, chain_id: str, keys: Di
 
 # ----------------------------------------------------------------------------- adapter for G5 and G7
 
+
 class ChainRecorder(Chain):
     """Lets G5 and G7 (written against the M2 stub's dict interface) write real chain records.
 
@@ -520,23 +655,54 @@ class ChainRecorder(Chain):
             allow = rec["decision"] == "ALLOWED"
             rules = rec.get("rules") or []
             return self.append_typed(
-                "DECISION", proposal_id=str(rec.get("proposal_id") or ""), decision="ALLOW" if allow else "REFUSE",
-                reason_codes=[] if allow else [str(rec.get("reason", ""))], rules_fired=[str(x) for x in rules],
-                effect_digest=rec.get("effect_digest"), contract_hash=rec.get("contract_hash"), ledger_ticket=None,
-                token_id=rec.get("token_id"), g5_key_id=None, pins_digest=None, taint_state=None,
-                registry_version=None, directory_version=None)
+                "DECISION",
+                proposal_id=str(rec.get("proposal_id") or ""),
+                decision="ALLOW" if allow else "REFUSE",
+                reason_codes=[] if allow else [str(rec.get("reason", ""))],
+                rules_fired=[str(x) for x in rules],
+                effect_digest=rec.get("effect_digest"),
+                contract_hash=rec.get("contract_hash"),
+                ledger_ticket=None,
+                token_id=rec.get("token_id"),
+                g5_key_id=None,
+                pins_digest=None,
+                taint_state=None,
+                registry_version=None,
+                directory_version=None,
+            )
         if t == "RESERVATION":
-            return self.append_typed("RESERVATION", token_id=rec["token_id"], reservation_seq=rec["reservation_seq"],
-                                     decision_seq=rec["decision_seq"], mediator_id=None)
+            return self.append_typed(
+                "RESERVATION",
+                token_id=rec["token_id"],
+                reservation_seq=rec["reservation_seq"],
+                decision_seq=rec["decision_seq"],
+                mediator_id=None,
+            )
         if t == "BOUNDARY":
-            return self.append_typed("BOUNDARY", token_id=rec["token_id"], reservation_seq=None,
-                                     executor_id=rec["executor"], planned_first_act=rec["first_act"], parameters_digest=None)
+            return self.append_typed(
+                "BOUNDARY",
+                token_id=rec["token_id"],
+                reservation_seq=None,
+                executor_id=rec["executor"],
+                planned_first_act=rec["first_act"],
+                parameters_digest=None,
+            )
         if t == "OUTCOME":
-            return self.append_typed("OUTCOME", token_id=rec["token_id"], status=rec["state"],
-                                     detail={"code": rec.get("code")}, executor_log_digest=None)
+            return self.append_typed(
+                "OUTCOME",
+                token_id=rec["token_id"],
+                status=rec["state"],
+                detail={"code": rec.get("code")},
+                executor_log_digest=None,
+            )
         if t == "RECONCILE":
-            return self.append_typed("RECONCILE", token_id=rec["token_id"], resolution=rec["verdict"],
-                                     evidence_ref=None if rec.get("evidence") is None else str(rec["evidence"]), by="system")
+            return self.append_typed(
+                "RECONCILE",
+                token_id=rec["token_id"],
+                resolution=rec["verdict"],
+                evidence_ref=None if rec.get("evidence") is None else str(rec["evidence"]),
+                by="system",
+            )
         raise ValueError(f"no chain mapping for legacy record type {t}")
 
     def all(self) -> List[Dict]:

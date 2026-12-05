@@ -7,6 +7,7 @@ NOT BUILT: LK-1 confusable skeleton (the mapping choice is for the owner and a s
 staleness D-4 (P-STALE unset: when p_stale is None no staleness is evaluated and the result says so), the corpus tests.
 The "full sequence" here is a data structure a test passes in. The real admin path (second device, notice, delay) does not exist,
 so in the running service nothing can promote or retire (D-30)."""
+
 from __future__ import annotations
 
 import hashlib
@@ -27,6 +28,7 @@ class DirRefusal(Exception):
 
 def parse(addr: str) -> Tuple[str, str]:
     from ..g3b.msg import parse_address
+
     try:
         c = parse_address(addr)
     except Refuse as e:
@@ -57,8 +59,10 @@ class Directory:
     def __init__(self, path: str, key: bytes, p_stale: Optional[int] = None, now=lambda: 0):
         self.k, self.p_stale, self.now = key, p_stale, now
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
-        self.db.execute("CREATE TABLE IF NOT EXISTS entry(pid TEXT PRIMARY KEY, kd TEXT NOT NULL, domain TEXT NOT NULL, status TEXT NOT NULL,"
-                        " flags TEXT NOT NULL, confirmed_at INTEGER, history TEXT NOT NULL)")
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS entry(pid TEXT PRIMARY KEY, kd TEXT NOT NULL, domain TEXT NOT NULL, status TEXT NOT NULL,"
+            " flags TEXT NOT NULL, confirmed_at INTEGER, history TEXT NOT NULL)"
+        )
         self.lock = threading.Lock()
         self.version = 0
 
@@ -79,8 +83,18 @@ class Directory:
         with self.lock:
             if self.db.execute("SELECT 1 FROM entry WHERE pid=?", (pid,)).fetchone():
                 raise DirRefusal("PID_EXISTS")
-            self.db.execute("INSERT INTO entry VALUES(?,?,?,?,?,?,?)", (pid, self._kd(local, dom), dom, "CANDIDATE", json.dumps(flags), None,
-                                                                        json.dumps([("CANDIDATE", source)])))
+            self.db.execute(
+                "INSERT INTO entry VALUES(?,?,?,?,?,?,?)",
+                (
+                    pid,
+                    self._kd(local, dom),
+                    dom,
+                    "CANDIDATE",
+                    json.dumps(flags),
+                    None,
+                    json.dumps([("CANDIDATE", source)]),
+                ),
+            )
             self.version += 1
         return {"pid": pid, "status": "CANDIDATE", "flags": flags}
 
@@ -92,20 +106,23 @@ class Directory:
             r = self.db.execute("SELECT status FROM entry WHERE pid=?", (pid,)).fetchone()
             if r is None or r[0] != "CANDIDATE":
                 raise DirRefusal("NOT_A_CANDIDATE")
-            self.db.execute("UPDATE entry SET status='ACTIVE', confirmed_at=? WHERE pid=?", (self.now(), pid)); self.version += 1
+            self.db.execute("UPDATE entry SET status='ACTIVE', confirmed_at=? WHERE pid=?", (self.now(), pid))
+            self.version += 1
         return "ACTIVE"
 
     def retire(self, pid: str, sequence: Optional[Dict] = None) -> str:
         if not self._sequence_ok(sequence):
             raise DirRefusal("LOOSEN_SEQUENCE_INCOMPLETE")
         with self.lock:
-            self.db.execute("UPDATE entry SET status='RETIRED' WHERE pid=?", (pid,)); self.version += 1   # the row stays in the record
+            self.db.execute("UPDATE entry SET status='RETIRED' WHERE pid=?", (pid,))
+            self.version += 1  # the row stays in the record
         return "RETIRED"
 
     def demote(self, pid: str) -> str:
         """Tightening: applied at once, no sequence (T-DIR-07 positive control)."""
         with self.lock:
-            self.db.execute("UPDATE entry SET status='CANDIDATE' WHERE pid=? AND status='ACTIVE'", (pid,)); self.version += 1
+            self.db.execute("UPDATE entry SET status='CANDIDATE' WHERE pid=? AND status='ACTIVE'", (pid,))
+            self.version += 1
         return "CANDIDATE"
 
     def status(self, pid: str) -> Optional[str]:
@@ -115,7 +132,9 @@ class Directory:
     def resolve(self, address: str) -> Dict:
         """Match a raw canonical address by keyed digest. Only ACTIVE resolves. A display name or alias is refused."""
         local, dom = parse(address)
-        r = self.db.execute("SELECT pid, status, confirmed_at FROM entry WHERE kd=?", (self._kd(local, dom),)).fetchone()
+        r = self.db.execute(
+            "SELECT pid, status, confirmed_at FROM entry WHERE kd=?", (self._kd(local, dom),)
+        ).fetchone()
         if r is None:
             return {"usable": False, "reason": "UNKNOWN"}
         pid, st, conf = r

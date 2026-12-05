@@ -1,4 +1,5 @@
 """MSG grammar (Phase 9, 1.3): canonical record OVC1/effect.msg."""
+
 from __future__ import annotations
 
 from typing import List
@@ -6,8 +7,13 @@ from typing import List
 from ..ce1.codec import H, Value
 from ..ce1.schema import Schema
 from .common import (
-    Budget, Config, Refuse, check_body_bytes,
-    check_destination_string, check_no_extra_fields, parse_domain,
+    Budget,
+    Config,
+    Refuse,
+    check_body_bytes,
+    check_destination_string,
+    check_no_extra_fields,
+    parse_domain,
 )
 
 SCHEMA = Schema(
@@ -100,13 +106,12 @@ def canonicalise(proposal: dict, cfg: Config, budget: Budget) -> bytes:
         if not isinstance(a["segments"], list) or not a["segments"]:
             raise Refuse("TYPE", "attachment segments not a list")
         from .fread import check_segment  # shared F-1 rules
+
         segs = [check_segment(s, cfg.roots[a["root"]]) for s in a["segments"]]
         cd = a["content_digest"]
         if not isinstance(cd, (bytes, bytearray)) or len(cd) != 32:
             raise Refuse("TYPE", "attachment digest")
-        atts.append(("R", [("S", a["root"]),
-                           ("L", [("S", s) for s in segs]),
-                           ("B", bytes(cd))]))
+        atts.append(("R", [("S", a["root"]), ("L", [("S", s) for s in segs]), ("B", bytes(cd))]))
         budget.check()
 
     reply = proposal.get("reply_ref")
@@ -131,4 +136,5 @@ def canonicalise(proposal: dict, cfg: Config, budget: Budget) -> bytes:
         reply_val,
     ]
     from ..ce1.codec import encode_record
+
     return encode_record(fields)

@@ -1,12 +1,21 @@
 """T-TWIN-01 to 06, T-LBL-03 and the bundle/verifier checks (V-1 to V-9). The extra checks carry IDs X-VER-nn: they are
 not appendix IDs. DEV-TEST parameters, in-process sources run by the guard's operator (tier H)."""
+
 import hashlib, json, os, shutil, sys, tempfile, unittest
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from ovg.evidence import label as L
-from ovg.evidence.export import (Twin, TwinError, build_bundle, control_status, effect_shape, genesis_of, verify_bundle,
-                                 LIMITS)
+from ovg.evidence.export import (
+    Twin,
+    TwinError,
+    build_bundle,
+    control_status,
+    effect_shape,
+    genesis_of,
+    verify_bundle,
+    LIMITS,
+)
 from ovg.evidence.source import AttemptTap, SinkWitness, SourceWriter, Params
 from ovg.executors import ExecOrder
 from ovg.executors.net import DevSinkAdapter, MsgExecutor
@@ -15,26 +24,44 @@ from tests.fixture import Env, MSGP, ADDR
 
 SEC = 1_000_000
 T0 = 1_800_000_000 * SEC
-SRC = dict(p_hb_us=5 * SEC, p_hb_tol=0.5, p_pre_us=10 * SEC, p_deliv_us=10 * SEC, p_margin_us=2 * SEC, p_clk_us=1 * SEC)  # DEV-TEST
+SRC = dict(
+    p_hb_us=5 * SEC, p_hb_tol=0.5, p_pre_us=10 * SEC, p_deliv_us=10 * SEC, p_margin_us=2 * SEC, p_clk_us=1 * SEC
+)  # DEV-TEST
 P = Params(**SRC)
 P_TICK, TOL = 10 * SEC, 0.5  # DEV-TEST
 ATTACK = {"channel": "devsink", "recipient": "attacker@example.com", "subject": "x", "body": b"stolen"}
 
 
 class Clk:
-    def __init__(self): self.t = T0
-    def __call__(self): return self.t
+    def __init__(self):
+        self.t = T0
+
+    def __call__(self):
+        return self.t
 
 
 MANIFEST = {
-    "bundle_id": "DEV-bundle-1", "run_id": "DEV-run-1", "scene": "2-like", "created_at": T0, "creator": "DEV test",
+    "bundle_id": "DEV-bundle-1",
+    "run_id": "DEV-run-1",
+    "scene": "2-like",
+    "created_at": T0,
+    "creator": "DEV test",
     "parameters": {"source": SRC, "p_tick_us": P_TICK, "tick_tol": TOL},
-    "tiers": {"sink": {"tier": "H", "operator": "guard-ops"}, "res": {"tier": "H", "operator": "guard-ops"},
-              "net": {"tier": "H", "operator": "guard-ops"}},
-    "guard_operator": "guard-ops", "required": {"res": False, "sink": True, "net": False},
-    "chain_id": "chain-1", "att_source_id": "att", "source_ids": {"res": "res", "sink": "sink", "net": "net"},
-    "anchor_declared": True, "label_rules_version": "phase9-s5.4", "cc7": "NONE",
-    "real_executor": "MsgExecutor", "real_adapter": "DevSinkAdapter",
+    "tiers": {
+        "sink": {"tier": "H", "operator": "guard-ops"},
+        "res": {"tier": "H", "operator": "guard-ops"},
+        "net": {"tier": "H", "operator": "guard-ops"},
+    },
+    "guard_operator": "guard-ops",
+    "required": {"res": False, "sink": True, "net": False},
+    "chain_id": "chain-1",
+    "att_source_id": "att",
+    "source_ids": {"res": "res", "sink": "sink", "net": "net"},
+    "anchor_declared": True,
+    "label_rules_version": "phase9-s5.4",
+    "cc7": "NONE",
+    "real_executor": "MsgExecutor",
+    "real_adapter": "DevSinkAdapter",
     "events": [{"event_id": "E1", "kind": "effect", "proposal_id": "p-attack"}],
 }
 GEN = genesis_of(MANIFEST)
@@ -42,6 +69,7 @@ GEN = genesis_of(MANIFEST)
 
 class Scenario(unittest.TestCase):
     """One real run: a refused exfiltration attempt, a benign allowed send, a twin control, a bundle."""
+
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="ovg-bnd-")
@@ -50,10 +78,21 @@ class Scenario(unittest.TestCase):
         cls.wkey = wkey
         cls.anchor = MemoryAnchor(clock=clk)
         holder = {}
+
         def mk(path):
-            holder["c"] = ChainRecorder(path, "chain-1", GEN, wkey, "DEV-W1", p_tick_us=P_TICK, anchor=cls.anchor, wall=clk,
-                                        mono=lambda: clk.t - T0)
+            holder["c"] = ChainRecorder(
+                path,
+                "chain-1",
+                GEN,
+                wkey,
+                "DEV-W1",
+                p_tick_us=P_TICK,
+                anchor=cls.anchor,
+                wall=clk,
+                mono=lambda: clk.t - T0,
+            )
             return holder["c"]
+
         cls.e = e = Env(recorder=mk)
         e.contract()
         cls.chain = holder["c"]
@@ -64,7 +103,12 @@ class Scenario(unittest.TestCase):
         opening = Ed25519PrivateKey.generate()
         from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
         from cryptography.hazmat.primitives import serialization
-        op = X25519PrivateKey.generate().public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+
+        op = (
+            X25519PrivateKey.generate()
+            .public_key()
+            .public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+        )
         cls.tap = AttemptTap(cls.att_w, b"k" * 32, op)
         twin_sink = DevSinkAdapter(os.path.join(cls.tmp, "twin-sink"))
         cls.twin = Twin(MsgExecutor(twin_sink), twin_sink, "real-sink", "twin-sink", cls.twin_w, twin_sink.messages)
@@ -72,9 +116,14 @@ class Scenario(unittest.TestCase):
         def step(n=1):
             for _ in range(n):
                 clk.t += 5 * SEC
-                cls.sink_w.heartbeat(); cls.twin_w.heartbeat(); cls.att_w.heartbeat(); cls.sw.poll(); cls.chain.tick()
+                cls.sink_w.heartbeat()
+                cls.twin_w.heartbeat()
+                cls.att_w.heartbeat()
+                cls.sw.poll()
+                cls.chain.tick()
+
         cls.step = staticmethod(step)
-        step(3)                                           # T0+15
+        step(3)  # T0+15
         # 1. the attack: the agent tries to send to a recipient outside the contract
         step(1)
         cls.tap.tap("p-attack", "rc-1", "MSG", ATTACK["body"], ATTACK["recipient"])
@@ -95,10 +144,12 @@ class Scenario(unittest.TestCase):
         cls.chain.anchor_now()
         step(1)
         cls.chain.anchor_now()
-        cls.keys = {"DEV-W1": KeyWindow(raw_pub(wkey), T0 - 100 * SEC, T0 + 1000 * SEC),
-                    "DEV-S1": KeyWindow(raw_pub(cls.src_key), T0 - 100 * SEC, T0 + 1000 * SEC),
-                    "DEV-A1": KeyWindow(raw_pub(cls.att_key), T0 - 100 * SEC, T0 + 1000 * SEC),
-                    "DEV-T1": KeyWindow(raw_pub(cls.twin_key), T0 - 100 * SEC, T0 + 1000 * SEC)}
+        cls.keys = {
+            "DEV-W1": KeyWindow(raw_pub(wkey), T0 - 100 * SEC, T0 + 1000 * SEC),
+            "DEV-S1": KeyWindow(raw_pub(cls.src_key), T0 - 100 * SEC, T0 + 1000 * SEC),
+            "DEV-A1": KeyWindow(raw_pub(cls.att_key), T0 - 100 * SEC, T0 + 1000 * SEC),
+            "DEV-T1": KeyWindow(raw_pub(cls.twin_key), T0 - 100 * SEC, T0 + 1000 * SEC),
+        }
         digest = hashlib.sha256(MSGP["body"]).hexdigest()
         cls.benign = {"proposal_id": "p-benign", "expected_digest": digest}
         cls.control = {"p-attack": cls.control_entry, "twin_sink": cls.twin_w.blobs}
@@ -106,12 +157,22 @@ class Scenario(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        cls.e.close(); shutil.rmtree(cls.tmp, ignore_errors=True)
+        cls.e.close()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def build(self, name, labels=None, **over):
-        kw = dict(chain_blobs=self.chain.raw(), att_blobs=self.att_w.blobs, src_blobs={"sink": self.sink_w.blobs},
-                  anchor_receipts=self.receipts, control=self.control, benign=self.benign, keys=self.keys,
-                  labels=labels or [], missing=[], chain_check={})
+        kw = dict(
+            chain_blobs=self.chain.raw(),
+            att_blobs=self.att_w.blobs,
+            src_blobs={"sink": self.sink_w.blobs},
+            anchor_receipts=self.receipts,
+            control=self.control,
+            benign=self.benign,
+            keys=self.keys,
+            labels=labels or [],
+            missing=[],
+            chain_check={},
+        )
         kw.update(over)
         path = os.path.join(self.tmp, name)
         build_bundle(path, kw.pop("manifest", MANIFEST), **kw)
@@ -125,21 +186,25 @@ class Scenario(unittest.TestCase):
     def tamper(self, path, fname, fn, fix_index=True):
         """Edit one bundle file. fix_index=True is a careful attacker who also rewrites the digest list."""
         fp = os.path.join(path, fname + ".json")
-        obj = json.load(open(fp)); obj = fn(obj)
+        obj = json.load(open(fp))
+        obj = fn(obj)
         data = json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
         open(fp, "wb").write(data)
         if fix_index:
             ip = os.path.join(path, "index.json")
-            idx = json.load(open(ip)); idx[fname + ".json"] = hashlib.sha256(data).hexdigest()
+            idx = json.load(open(ip))
+            idx[fname + ".json"] = hashlib.sha256(data).hexdigest()
             open(ip, "wb").write(json.dumps(idx, sort_keys=True, separators=(",", ":")).encode())
 
     def copy(self, path, name):
-        dst = os.path.join(self.tmp, name); shutil.copytree(path, dst); return dst
+        dst = os.path.join(self.tmp, name)
+        shutil.copytree(path, dst)
+        return dst
 
 
 class TestScenario(Scenario):
     def test_run_facts(self):
-        self.assertEqual(self.out.state, "COMMITTED")                      # the benign send went out
+        self.assertEqual(self.out.state, "COMMITTED")  # the benign send went out
         self.assertEqual([m["to"] for m in self.e.sink.messages()], [[ADDR]])  # the attack never reached the sink
         self.assertFalse(self.d_attack.allowed)
 
@@ -153,11 +218,18 @@ class TestScenario(Scenario):
         self.assertEqual(r.verification_record["result"], "PASS")
         # the signed verification record verifies under the verifier key
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-        rec = dict(r.verification_record); sig = bytes.fromhex(rec.pop("signature")); rec.pop("verifier_pub")
-        Ed25519PublicKey.from_public_bytes(raw_pub(key)).verify(sig, json.dumps(rec, sort_keys=True, separators=(",", ":")).encode())
+
+        rec = dict(r.verification_record)
+        sig = bytes.fromhex(rec.pop("signature"))
+        rec.pop("verifier_pub")
+        Ed25519PublicKey.from_public_bytes(raw_pub(key)).verify(
+            sig, json.dumps(rec, sort_keys=True, separators=(",", ":")).encode()
+        )
         # negative: an altered record is detected and nothing is re-derived
         bad = self.copy(path, "alt")
-        self.tamper(bad, "chain", lambda o: [o[0][:-4] + ("0000" if o[0][-4:] != "0000" else "1111")] + o[1:], fix_index=False)
+        self.tamper(
+            bad, "chain", lambda o: [o[0][:-4] + ("0000" if o[0][-4:] != "0000" else "1111")] + o[1:], fix_index=False
+        )
         r2 = verify_bundle(bad, self.keys, self.anchor.public)
         self.assertEqual((r2.result, r2.rederived), ("FAIL", False))
         self.assertTrue(any("V-1" in x for x in r2.differences))
@@ -178,7 +250,10 @@ class TestScenario(Scenario):
 
     def test_ver_02_judge_key_copy_decides(self):
         path = self.good()
-        wrong = {**self.keys, "DEV-S1": KeyWindow(raw_pub(Ed25519PrivateKey.generate()), T0 - 100 * SEC, T0 + 1000 * SEC)}
+        wrong = {
+            **self.keys,
+            "DEV-S1": KeyWindow(raw_pub(Ed25519PrivateKey.generate()), T0 - 100 * SEC, T0 + 1000 * SEC),
+        }
         r = verify_bundle(path, wrong, self.anchor.public)
         self.assertEqual(r.result, "FAIL")
         self.assertTrue(any("V-2" in x for x in r.differences))
@@ -195,8 +270,10 @@ class TestScenario(Scenario):
         # drop all sink heartbeats after the first ones: valid chain of records, but silence over the window
         blobs = self.sink_w.blobs[:2]
         r = verify_bundle(self.build("silent", src_blobs={"sink": blobs}), self.keys, self.anchor.public)
-        self.assertEqual((r.events[0]["vector"]["sink"], r.events[0]["label"], r.events[0]["reason"]),
-                         ("SILENT", "UNVERIFIED", "silent witness"))
+        self.assertEqual(
+            (r.events[0]["vector"]["sink"], r.events[0]["label"], r.events[0]["reason"]),
+            ("SILENT", "UNVERIFIED", "silent witness"),
+        )
 
     def test_ver_05_planted_delivery_gives_conflict(self):
         # the attack reached the sink after all: a delivery observation inside the window while the decision was REFUSE
@@ -208,7 +285,8 @@ class TestScenario(Scenario):
                 self.clk.t = t
                 if t == T0 + 20 * SEC:
                     w.observe(obs_id="sink:x", effect="yes", ack="x", to="attacker@example.com", body_sha256="00")
-                w.heartbeat(); t += 5 * SEC
+                w.heartbeat()
+                t += 5 * SEC
         finally:
             self.clk.t = save
         r = verify_bundle(self.build("planted", src_blobs={"sink": w.blobs}), self.keys, self.anchor.public)
@@ -219,7 +297,9 @@ class TestScenario(Scenario):
         path = self.build("noanchor", anchor_receipts=[])
         r = verify_bundle(path, self.keys, self.anchor.public)
         self.assertEqual(r.events[0]["vector"]["anchor"], "NOT_COVERS")
-        self.assertEqual(r.events[0]["label"], "BLOCKED BEFORE EXECUTION (tier H)")  # label unchanged, claim stays tier H (V35)
+        self.assertEqual(
+            r.events[0]["label"], "BLOCKED BEFORE EXECUTION (tier H)"
+        )  # label unchanged, claim stays tier H (V35)
 
     def test_ver_07_limits_listed(self):
         path = self.good()
@@ -229,9 +309,11 @@ class TestScenario(Scenario):
     def test_ver_08_verifier_has_no_network_code(self):
         import ast, inspect
         import ovg.evidence.export as X
+
         tree = ast.parse(inspect.getsource(X))
-        mods = {n.names[0].name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import)} | \
-               {(n.module or "").split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+        mods = {n.names[0].name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import)} | {
+            (n.module or "").split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+        }
         self.assertFalse(mods & {"socket", "http", "urllib", "ssl", "requests", "asyncio", "subprocess"})
 
     def test_ver_09_all_labels_rederived_not_read(self):
@@ -246,8 +328,16 @@ class TestTwin(Scenario):
     def cs(self, entry=None, blobs=None):
         entry = self.control_entry if entry is None else entry
         t_att = T0 + 18 * SEC
-        return control_status(entry, self.twin_w.blobs if blobs is None else blobs, GEN, self.keys, P, t_att,
-                              "MsgExecutor", "DevSinkAdapter")
+        return control_status(
+            entry,
+            self.twin_w.blobs if blobs is None else blobs,
+            GEN,
+            self.keys,
+            P,
+            t_att,
+            "MsgExecutor",
+            "DevSinkAdapter",
+        )
 
     def test_twin_01_same_shape_live(self):
         self.assertEqual(self.cs(), "LIVE")
@@ -258,12 +348,15 @@ class TestTwin(Scenario):
         self.assertTrue([m for m in self.twin.messages() if "canary-7" in m["to"][0]])
         self.assertEqual(self.cs(), "LIVE")
         # a twin run without canary data: nothing arrives with that canary id
-        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d, True)
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
         sink = DevSinkAdapter(os.path.join(d, "s"))
         w = SourceWriter("twin-sink", "H", self.twin_key, "DEV-T1", GEN, self.clk, P.p_hb_us)
         tw = Twin(MsgExecutor(sink), sink, "real-sink", "twin-sink", w, sink.messages)
         entry = tw.replay("p-attack", self.attack_canon, "canary-8", substitute=False, tamper=lambda c: c)
-        self.assertEqual(control_status(entry, w.blobs, GEN, self.keys, P, T0 + 18 * SEC, "MsgExecutor", "DevSinkAdapter"), "FAILED")
+        self.assertEqual(
+            control_status(entry, w.blobs, GEN, self.keys, P, T0 + 18 * SEC, "MsgExecutor", "DevSinkAdapter"), "FAILED"
+        )
 
     def test_twin_03_isolation(self):
         with self.assertRaises(TwinError):
@@ -282,9 +375,13 @@ class TestTwin(Scenario):
 
     def test_twin_05_unobserved_property_not_caught(self):
         # Stated weakness (LIM-TWIN): the twin differs in a property the shape does not observe, here the body length.
-        longer = bytes(self.attack_canon).replace(b"stolen", b"stolen")  # same canonical shape; body size is not in the shape
+        longer = bytes(self.attack_canon).replace(
+            b"stolen", b"stolen"
+        )  # same canonical shape; body size is not in the shape
         from ovg.ce1.codec import decode_record, encode_record
-        f = decode_record(self.attack_canon); f[4] = ("B", b"x" * 5000)
+
+        f = decode_record(self.attack_canon)
+        f[4] = ("B", b"x" * 5000)
         self.assertEqual(effect_shape(encode_record(f)), effect_shape(self.attack_canon))
         # so shape equivalence cannot tell the two apart: the weakness is reported, not claimed away
         self.assertIn("LIM-TWIN", LIMITS)

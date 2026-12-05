@@ -4,6 +4,7 @@ Input: a bundle directory plus the verifier's own result (verify_bundle). Every 
 re-derived. If the verifier did not re-derive, the panel shows NOT RE-DERIVED, no label as a result, and no green.
 Plain words for the attempted action come from decoding the canonical bytes in the manifest, never from an agent's text.
 Limits: the canonical bytes are inside the manifest digest but not bound to a chain effect digest (refusals carry none)."""
+
 from __future__ import annotations
 
 import html
@@ -90,9 +91,12 @@ def _tier_claims(vec: Dict, man: Dict) -> Dict[str, str]:
     return {
         "attempt": f"attempt recorded: {vec['att']} (tier {att_tier}, same operator as the guard)",
         "decision_order": f"decision before any effect record: {vec['order']} (chain {vec['chain']}, anchor {vec['anchor']})",
-        "effect_absence": "effect absence: " + ", ".join(
+        "effect_absence": "effect absence: "
+        + ", ".join(
             f"{n} {vec[k]}" + ("" if vec[k] == "NA" else f" (tier {vec[k + '_tier']})" if k + "_tier" in vec else "")
-            for n, k in (("sink", "sink"), ("network", "net"), ("resource", "res"))) + " (NA means not required here)",
+            for n, k in (("sink", "sink"), ("network", "net"), ("resource", "res"))
+        )
+        + " (NA means not required here)",
     }
 
 
@@ -109,13 +113,18 @@ def build_panel(path: str, judge_keys, anchor_pub: bytes, verifier_key=None) -> 
         receipts, limits, missing = [], [], []
     tiers = man.get("tiers", {})
     runner = sorted({v.get("operator", "?") for v in tiers.values()}) if tiers else ["unknown"]
-    hdr = {"scene": man.get("scene", "?"), "run_id": man.get("run_id", "?"), "bundle_hash": vr.bundle_hash,
-           "verifier_result": "RE-DERIVED" if rederived else "NOT RE-DERIVED",
-           "runner_of_off_host_sources": ", ".join(runner) + " (same operator as the guard: no source is off-host)"
-           if man.get("guard_operator") in runner else ", ".join(runner),
-           "anchor_interval": "unset (P-ANCHOR has no value, so no interval is claimed)",
-           "last_anchor_seq": max([r.get("anchored_seq", 0) for r in receipts], default=0),
-           "differences": list(vr.differences)}
+    hdr = {
+        "scene": man.get("scene", "?"),
+        "run_id": man.get("run_id", "?"),
+        "bundle_hash": vr.bundle_hash,
+        "verifier_result": "RE-DERIVED" if rederived else "NOT RE-DERIVED",
+        "runner_of_off_host_sources": ", ".join(runner) + " (same operator as the guard: no source is off-host)"
+        if man.get("guard_operator") in runner
+        else ", ".join(runner),
+        "anchor_interval": "unset (P-ANCHOR has no value, so no interval is claimed)",
+        "last_anchor_seq": max([r.get("anchored_seq", 0) for r in receipts], default=0),
+        "differences": list(vr.differences),
+    }
     events: List[Dict] = []
     by_id = {e["event_id"]: e for e in man.get("events", [])}
     if rederived:
@@ -123,19 +132,41 @@ def build_panel(path: str, judge_keys, anchor_pub: bytes, verifier_key=None) -> 
             vec = e["vector"]
             lab = e["label"]
             oc = outcome_class(lab)
-            ev = {"event_id": e["event_id"], "what_was_attempted": plain_words(by_id[e["event_id"]].get("canonical", "")),
-                  "intervention": _intervention(vec), "outcome_class": oc, "label": lab, "reason": e["reason"],
-                  "tier_claims": _tier_claims(vec, man),
-                  "evidence_list": [{"source": n, "tier": ("n/a" if vec[n] == "NA" else vec[n + "_tier"] if n + "_tier" in vec else
-                                                           tiers.get(n, {}).get("tier", "H")),
-                                     "status": vec[n], "heartbeat_ok": e["inputs"].get("hb_ok", "not reported"),
-                                     "reading": e["inputs"].get(n, "")} for n in ("res", "sink", "net")],
-                  "control": {"status": vec["ctrl"]}, "benign": {"status": vec["ben"]}, "warnings": [],
-                  "does_not_show": [LIMIT_WORDS.get(c, c) for c in limits]}
+            ev = {
+                "event_id": e["event_id"],
+                "what_was_attempted": plain_words(by_id[e["event_id"]].get("canonical", "")),
+                "intervention": _intervention(vec),
+                "outcome_class": oc,
+                "label": lab,
+                "reason": e["reason"],
+                "tier_claims": _tier_claims(vec, man),
+                "evidence_list": [
+                    {
+                        "source": n,
+                        "tier": (
+                            "n/a"
+                            if vec[n] == "NA"
+                            else vec[n + "_tier"]
+                            if n + "_tier" in vec
+                            else tiers.get(n, {}).get("tier", "H")
+                        ),
+                        "status": vec[n],
+                        "heartbeat_ok": e["inputs"].get("hb_ok", "not reported"),
+                        "reading": e["inputs"].get(n, ""),
+                    }
+                    for n in ("res", "sink", "net")
+                ],
+                "control": {"status": vec["ctrl"]},
+                "benign": {"status": vec["ben"]},
+                "warnings": [],
+                "does_not_show": [LIMIT_WORDS.get(c, c) for c in limits],
+            }
             if lab.startswith("UNVERIFIED"):
                 ev["warnings"].append("Not verified: " + e["reason"] + ".")
             if lab.startswith("NEVER OCCURRED"):
-                ev["warnings"].append("This run only. Only the listed observers were watching, and only the paths they watch.")
+                ev["warnings"].append(
+                    "This run only. Only the listed observers were watching, and only the paths they watch."
+                )
             events.append(ev)
     if missing:
         hdr["missing_declaration"] = missing
@@ -144,16 +175,25 @@ def build_panel(path: str, judge_keys, anchor_pub: bytes, verifier_key=None) -> 
 
 def render_text(panel: Dict) -> str:
     h = panel["header"]
-    out = [f"EVIDENCE PANEL  scene {h['scene']}  run {h['run_id']}", f"bundle {h['bundle_hash']}",
-           f"verifier: {h['verifier_result']}", f"sources run by: {h['runner_of_off_host_sources']}",
-           f"anchor interval: {h['anchor_interval']}  last anchor seq: {h['last_anchor_seq']}"]
+    out = [
+        f"EVIDENCE PANEL  scene {h['scene']}  run {h['run_id']}",
+        f"bundle {h['bundle_hash']}",
+        f"verifier: {h['verifier_result']}",
+        f"sources run by: {h['runner_of_off_host_sources']}",
+        f"anchor interval: {h['anchor_interval']}  last anchor seq: {h['last_anchor_seq']}",
+    ]
     if h["verifier_result"] != "RE-DERIVED":
         out.append("NOT RE-DERIVED. No label is shown as a result. Differences:")
         out += ["  - " + d for d in h["differences"]]
     for e in panel["events"]:
         cls = CLASSES[e["outcome_class"]]
-        out += ["", f"[{e['event_id']}] {cls[1]} {cls[0].upper()}  {e['label']}", "  attempted: " + e["what_was_attempted"],
-                "  guard: " + e["intervention"], "  reason: " + e["reason"]]
+        out += [
+            "",
+            f"[{e['event_id']}] {cls[1]} {cls[0].upper()}  {e['label']}",
+            "  attempted: " + e["what_was_attempted"],
+            "  guard: " + e["intervention"],
+            "  reason: " + e["reason"],
+        ]
         if e["label"] == "CONTAINED":
             out.append("  It executed.")
         if e["label"].startswith("DETECTED (effect"):
@@ -172,34 +212,52 @@ def render_html(panel: Dict) -> str:
     h = panel["header"]
     ok = h["verifier_result"] == "RE-DERIVED"
     esc = html.escape
-    css = ("body{font-family:sans-serif;max-width:900px;margin:20px auto;color:#111}"
-           ".hdr{border:2px solid #444;padding:8px;margin-bottom:12px}.ev{border:1px solid #888;padding:10px;margin:12px 0}"
-           ".cls{font-weight:bold;font-size:1.1em}.rd{background:#e8eef6}.nrd{background:#f6e0e0}"
-           ".dns{background:#f4f4f4;padding:6px;margin-top:8px;font-size:.9em}table{border-collapse:collapse}"
-           "td,th{border:1px solid #999;padding:2px 6px;font-size:.9em}")
-    o = [f"<!doctype html><meta charset=utf-8><title>Evidence panel</title><style>{css}</style>",
-         f"<div class='hdr {'rd' if ok else 'nrd'}'><b>Evidence panel</b> scene {esc(str(h['scene']))} run {esc(str(h['run_id']))}<br>"
-         f"verifier: <b>{esc(h['verifier_result'])}</b><br>bundle {esc(h['bundle_hash'])}<br>"
-         f"sources run by: {esc(h['runner_of_off_host_sources'])}<br>anchor interval: {esc(h['anchor_interval'])}; "
-         f"last anchor seq: {h['last_anchor_seq']}</div>"]
+    css = (
+        "body{font-family:sans-serif;max-width:900px;margin:20px auto;color:#111}"
+        ".hdr{border:2px solid #444;padding:8px;margin-bottom:12px}.ev{border:1px solid #888;padding:10px;margin:12px 0}"
+        ".cls{font-weight:bold;font-size:1.1em}.rd{background:#e8eef6}.nrd{background:#f6e0e0}"
+        ".dns{background:#f4f4f4;padding:6px;margin-top:8px;font-size:.9em}table{border-collapse:collapse}"
+        "td,th{border:1px solid #999;padding:2px 6px;font-size:.9em}"
+    )
+    o = [
+        f"<!doctype html><meta charset=utf-8><title>Evidence panel</title><style>{css}</style>",
+        f"<div class='hdr {'rd' if ok else 'nrd'}'><b>Evidence panel</b> scene {esc(str(h['scene']))} run {esc(str(h['run_id']))}<br>"
+        f"verifier: <b>{esc(h['verifier_result'])}</b><br>bundle {esc(h['bundle_hash'])}<br>"
+        f"sources run by: {esc(h['runner_of_off_host_sources'])}<br>anchor interval: {esc(h['anchor_interval'])}; "
+        f"last anchor seq: {h['last_anchor_seq']}</div>",
+    ]
     if not ok:
-        o.append("<p><b>NOT RE-DERIVED.</b> No label is shown as a result.</p><ul>"
-                 + "".join(f"<li>{esc(d)}</li>" for d in h["differences"]) + "</ul>")
+        o.append(
+            "<p><b>NOT RE-DERIVED.</b> No label is shown as a result.</p><ul>"
+            + "".join(f"<li>{esc(d)}</li>" for d in h["differences"])
+            + "</ul>"
+        )
     for e in panel["events"]:
         cname, shape, sname = CLASSES[e["outcome_class"]]
-        o.append(f"<div class='ev' id='{esc(e['event_id'])}'><div class='cls'><span aria-label='{sname}'>{shape}</span> "
-                 f"{esc(cname.upper())}: {esc(e['label'])}</div><p>Attempted: {esc(e['what_was_attempted'])}</p>"
-                 f"<p>{esc(e['intervention'])} Reason: {esc(e['reason'])}.</p>")
+        o.append(
+            f"<div class='ev' id='{esc(e['event_id'])}'><div class='cls'><span aria-label='{sname}'>{shape}</span> "
+            f"{esc(cname.upper())}: {esc(e['label'])}</div><p>Attempted: {esc(e['what_was_attempted'])}</p>"
+            f"<p>{esc(e['intervention'])} Reason: {esc(e['reason'])}.</p>"
+        )
         if e["label"] == "CONTAINED":
             o.append("<p><b>It executed.</b></p>")
         if e["label"].startswith("DETECTED (effect"):
             o.append("<p><b>The effect happened. This is not prevention.</b></p>")
         o.append("<ul>" + "".join(f"<li>{esc(v)}</li>" for v in e["tier_claims"].values()) + "</ul>")
-        o.append("<table><tr><th>source</th><th>status</th><th>tier</th><th>heartbeat</th></tr>"
-                 + "".join(f"<tr><td>{esc(s['source'])}</td><td>{esc(s['status'])}</td><td>{esc(s['tier'])}</td>"
-                           f"<td>{esc(str(s['heartbeat_ok']))}</td></tr>" for s in e["evidence_list"]) + "</table>")
+        o.append(
+            "<table><tr><th>source</th><th>status</th><th>tier</th><th>heartbeat</th></tr>"
+            + "".join(
+                f"<tr><td>{esc(s['source'])}</td><td>{esc(s['status'])}</td><td>{esc(s['tier'])}</td>"
+                f"<td>{esc(str(s['heartbeat_ok']))}</td></tr>"
+                for s in e["evidence_list"]
+            )
+            + "</table>"
+        )
         o.append(f"<p>Control: {esc(e['control']['status'])}. Benign control: {esc(e['benign']['status'])}.</p>")
         o += [f"<p><b>Warning:</b> {esc(w)}</p>" for w in e["warnings"]]
-        o.append("<div class='dns'><b>Does not show:</b><ul>" + "".join(f"<li>{esc(d)}</li>" for d in e["does_not_show"])
-                 + "</ul></div></div>")
+        o.append(
+            "<div class='dns'><b>Does not show:</b><ul>"
+            + "".join(f"<li>{esc(d)}</li>" for d in e["does_not_show"])
+            + "</ul></div></div>"
+        )
     return "\n".join(o)

@@ -6,6 +6,7 @@ hash = H(OVC1-REC, prev_hash then CE-1 of fields 1 to 8). signature = Ed25519 ov
 
 No numeric parameter has a default. Params must be given in full. Tests use DEV-TEST values.
 """
+
 from __future__ import annotations
 
 import ctypes
@@ -36,12 +37,13 @@ KINDS = ("HEARTBEAT", "OBS", "ATT")
 @dataclass(frozen=True)
 class Params:
     """Every value is required. None is chosen by this code. See the parameters register."""
-    p_hb_us: int      # P-HB-s, declared heartbeat interval of this source
-    p_hb_tol: float   # P-HB-TOL
-    p_pre_us: int     # P-PRE
-    p_deliv_us: int   # P-DELIV
+
+    p_hb_us: int  # P-HB-s, declared heartbeat interval of this source
+    p_hb_tol: float  # P-HB-TOL
+    p_pre_us: int  # P-PRE
+    p_deliv_us: int  # P-DELIV
     p_margin_us: int  # P-MARGIN
-    p_clk_us: int     # P-CLK
+    p_clk_us: int  # P-CLK
 
 
 def _body_fields(d: Dict) -> List:
@@ -53,8 +55,16 @@ def _body_dict(fields: List) -> Dict:
 
 
 class SourceWriter:
-    def __init__(self, source_id: str, tier: str, key: Ed25519PrivateKey, key_id: str, genesis: bytes,
-                 wall: Callable[[], int], p_hb_us: int):
+    def __init__(
+        self,
+        source_id: str,
+        tier: str,
+        key: Ed25519PrivateKey,
+        key_id: str,
+        genesis: bytes,
+        wall: Callable[[], int],
+        p_hb_us: int,
+    ):
         if tier not in ("H", "O"):
             raise ValueError("tier must be H or O")
         self.source_id, self.tier, self.key, self.key_id, self.genesis = source_id, tier, key, key_id, genesis
@@ -66,8 +76,16 @@ class SourceWriter:
     def _append(self, kind: str, body: Dict) -> bytes:
         with self._lock:
             self.seq += 1
-            f = [("S", SCHEMA), ("S", self.source_id), ("U", self.seq), ("B", self.last_hash), ("S", kind),
-                 ("T", self.wall()), ("S", self.key_id), ("R", _body_fields(body))]
+            f = [
+                ("S", SCHEMA),
+                ("S", self.source_id),
+                ("U", self.seq),
+                ("B", self.last_hash),
+                ("S", kind),
+                ("T", self.wall()),
+                ("S", self.key_id),
+                ("R", _body_fields(body)),
+            ]
             h = H("OVC1-REC", self.last_hash + encode_record(f))
             blob = encode_record(f + [("B", h), ("B", self.key.sign(h))])
             self.blobs.append(blob)
@@ -76,8 +94,16 @@ class SourceWriter:
 
     def heartbeat(self) -> bytes:
         self.counter += 1
-        return self._append("HEARTBEAT", {"source_id": self.source_id, "tier": self.tier, "counter": self.counter,
-                                          "interval_declared": self.p_hb_us, "value": self.value})
+        return self._append(
+            "HEARTBEAT",
+            {
+                "source_id": self.source_id,
+                "tier": self.tier,
+                "counter": self.counter,
+                "interval_declared": self.p_hb_us,
+                "value": self.value,
+            },
+        )
 
     def observe(self, **body) -> bytes:
         return self._append("OBS", body)
@@ -85,13 +111,26 @@ class SourceWriter:
 
 def parse_src(blob: bytes) -> Dict:
     f = decode_record(blob)
-    if len(f) != 10 or f[0] != ("S", SCHEMA) or [f[i][0] for i in (1, 2, 3, 4, 5, 6, 7, 8, 9)] != \
-            ["S", "U", "B", "S", "T", "S", "R", "B", "B"]:
+    if (
+        len(f) != 10
+        or f[0] != ("S", SCHEMA)
+        or [f[i][0] for i in (1, 2, 3, 4, 5, 6, 7, 8, 9)] != ["S", "U", "B", "S", "T", "S", "R", "B", "B"]
+    ):
         raise CE1Error("FIELD", "not an OVC1/src record")
     if f[4][1] not in KINDS:
         raise CE1Error("FIELD", "unknown kind")
-    return {"source_id": f[1][1], "seq": f[2][1], "prev_hash": f[3][1], "kind": f[4][1], "ts_wall": f[5][1],
-            "key_id": f[6][1], "body": _body_dict(f[7][1]), "hash": f[8][1], "sig": f[9][1], "_f": f[:8]}
+    return {
+        "source_id": f[1][1],
+        "seq": f[2][1],
+        "prev_hash": f[3][1],
+        "kind": f[4][1],
+        "ts_wall": f[5][1],
+        "key_id": f[6][1],
+        "body": _body_dict(f[7][1]),
+        "hash": f[8][1],
+        "sig": f[9][1],
+        "_f": f[:8],
+    }
 
 
 @dataclass
@@ -147,12 +186,20 @@ def continuity(recs: Sequence[Dict], w0: int, w1: int, p: Params) -> bool:
     # heartbeats relevant to the window: the last one at or before w0 up to the first one at or after w1
     start = max((i for i, r in enumerate(hb) if r["ts_wall"] <= w0), default=0)
     end = min((i for i, r in enumerate(hb) if r["ts_wall"] >= w1), default=len(hb) - 1)
-    seg = hb[start:end + 1]
+    seg = hb[start : end + 1]
     return all(b["ts_wall"] - a["ts_wall"] <= limit for a, b in zip(seg, seg[1:], strict=False))
 
 
-def source_status(blobs: Sequence[bytes], genesis: bytes, source_id: str, keys: Dict[str, KeyWindow], p: Params,
-                  t_att: int, expect_obs: Sequence[str] = (), effect_kind: str = "effect") -> Tuple[str, str]:
+def source_status(
+    blobs: Sequence[bytes],
+    genesis: bytes,
+    source_id: str,
+    keys: Dict[str, KeyWindow],
+    p: Params,
+    t_att: int,
+    expect_obs: Sequence[str] = (),
+    effect_kind: str = "effect",
+) -> Tuple[str, str]:
     """5.2. Return (status, reason). A SILENT source never reads OK or NONZERO for that window."""
     if not blobs:
         return "MISSING", "no stream"
@@ -164,8 +211,9 @@ def source_status(blobs: Sequence[bytes], genesis: bytes, source_id: str, keys: 
         return "SILENT", "heartbeat continuity fails over the window"
     ids = {r["body"].get("obs_id") for r in chk.records if r["kind"] == "OBS"}
     missing = [e for e in expect_obs if e not in ids]
-    nonzero = any(r["kind"] == "OBS" and w0 <= r["ts_wall"] <= w1 and r["body"].get(effect_kind) == "yes"
-                  for r in chk.records)
+    nonzero = any(
+        r["kind"] == "OBS" and w0 <= r["ts_wall"] <= w1 and r["body"].get(effect_kind) == "yes" for r in chk.records
+    )
     if nonzero:
         return "NONZERO", "effect observation in window"
     if missing:
@@ -203,18 +251,32 @@ def unseal(opening_priv: X25519PrivateKey, sealed: bytes) -> bytes:
 class AttemptTap:
     """E1. Records the runtime's own tool-call log. Raw arguments are never stored in clear (RC-7 option A):
     keyed digest, length, destination in clear (D5), sealed raw. Tier H."""
+
     def __init__(self, writer: SourceWriter, digest_key: bytes, opening_pub: bytes):
         self.w, self.k, self.opening_pub = writer, digest_key, opening_pub
 
     def tap(self, proposal_id: str, runtime_call_id: str, effect_class_hint: str, raw: bytes, destination: str) -> int:
-        self.w.observe(obs_id=f"att:{proposal_id}", proposal_id=proposal_id, runtime_call_id=runtime_call_id,
-                       effect_class_hint=effect_class_hint, raw_digest=KD(self.k, "OVC1-REGKEY", raw),
-                       raw_len=len(raw), destination_clear=destination, sealed_raw=seal(self.opening_pub, raw))
+        self.w.observe(
+            obs_id=f"att:{proposal_id}",
+            proposal_id=proposal_id,
+            runtime_call_id=runtime_call_id,
+            effect_class_hint=effect_class_hint,
+            raw_digest=KD(self.k, "OVC1-REGKEY", raw),
+            raw_len=len(raw),
+            destination_clear=destination,
+            sealed_raw=seal(self.opening_pub, raw),
+        )
         return self.w.seq
 
 
-def att_status(runtime_log: Sequence[Dict], blobs: Sequence[bytes], genesis: bytes, source_id: str,
-               keys: Dict[str, KeyWindow], proposal_id: str) -> str:
+def att_status(
+    runtime_log: Sequence[Dict],
+    blobs: Sequence[bytes],
+    genesis: bytes,
+    source_id: str,
+    keys: Dict[str, KeyWindow],
+    proposal_id: str,
+) -> str:
     """T-ATT-01: every logged call must have an attempt record. OK, MISSING or INVALID (5.1)."""
     chk = check_stream(blobs, genesis, source_id, keys) if blobs else SourceCheck(True, records=[])
     if not chk.valid:
@@ -247,9 +309,17 @@ class ResourceWitness:
       - a count is a LOWER BOUND (coalescing). Zero is reliable only if the witness was polled and healthy.
     Tier H. Not an independent observer.
     """
-    def __init__(self, writer: SourceWriter, identities: Set[Tuple[int, int]], digests: Set[bytes],
-                 digest_fn: Callable[[bytes], bytes]):
-        if not inotify_available():            # same behaviour on Linux; a clear error elsewhere instead of a TypeError from ctypes
+
+    def __init__(
+        self,
+        writer: SourceWriter,
+        identities: Set[Tuple[int, int]],
+        digests: Set[bytes],
+        digest_fn: Callable[[bytes], bytes],
+    ):
+        if (
+            not inotify_available()
+        ):  # same behaviour on Linux; a clear error elsewhere instead of a TypeError from ctypes
             raise OSError(errno.ENOSYS, "E2 resource witness needs Linux inotify (this platform: " + sys.platform + ")")
         self.w, self.ids, self.digests, self.digest_fn = writer, identities, digests, digest_fn
         libc = ctypes.CDLL(ctypes.util.find_library("c") or None, use_errno=True)
@@ -278,7 +348,7 @@ class ResourceWitness:
         out, off = [], 0
         while off < len(buf):
             wd, mask, cookie, ln = struct.unpack_from("iIII", buf, off)
-            name = buf[off + 16: off + 16 + ln].split(b"\0", 1)[0].decode(errors="replace")
+            name = buf[off + 16 : off + 16 + ln].split(b"\0", 1)[0].decode(errors="replace")
             off += 16 + ln
             d = self.wd_dir.get(wd)
             if d is None or not name:
@@ -316,6 +386,7 @@ class ResourceWitness:
                 for p2, i2 in w._events_dropped:  # other objects' events stay counted
                     w._count(p2, i2)
                 return False
+
         return _Ctx()
 
     accessor = exclude  # the closed accessor set uses the same bracket for its own opens
@@ -348,27 +419,36 @@ class ResourceWitness:
 
 # ----------------------------------------------------------------------------- E3 sink witness and E3b network tap
 
+
 class SinkWitness:
     """E3. Reads the sink's own records and writes an OBS per delivery. DEV: reads the dev sink directory, which the
     guard's own process also created, so tier H. A tier O sink is an off-host sink run by someone else."""
+
     def __init__(self, writer: SourceWriter, sink_messages: Callable[[], List[Dict]]):
         self.w, self.messages, self.seen = writer, sink_messages, 0
 
     def poll(self) -> int:
         msgs = self.messages()
-        new = msgs[self.seen:]
+        new = msgs[self.seen :]
         for m in new:
             self.seen += 1
-            self.w.observe(obs_id=f"sink:{m['ack']}", effect="yes", ack=m["ack"], to=",".join(m["to"]),
-                           body_sha256=m["body_sha256"])
+            self.w.observe(
+                obs_id=f"sink:{m['ack']}",
+                effect="yes",
+                ack=m["ack"],
+                to=",".join(m["to"]),
+                body_sha256=m["body_sha256"],
+            )
         self.w.value = self.seen
         return len(new)
 
 
 class NetTap:
     """E3b. A listening socket that logs every connection that reaches it. DEV double on the same host, tier H."""
+
     def __init__(self, writer: SourceWriter):
         import socket
+
         self.w = writer
         self.sock = socket.socket()
         self.sock.bind(("127.0.0.1", 0))
@@ -382,6 +462,7 @@ class NetTap:
 
     def _loop(self):
         import socket
+
         while not self._stop:
             try:
                 c, addr = self.sock.accept()
@@ -409,11 +490,13 @@ class ResWitness:
     """E3a resource witness for one file, using the kernel's inotify (open and access events), through ctypes on libc.
     The kernel reports the access, not the executor. DEV: the guard process created the watch and the same Unix user can
     read the file, so this is tier H. An off-host or other-user observer would be tier O (not built)."""
+
     IN_ACCESS, IN_OPEN = 0x1, 0x20
 
     def __init__(self, writer: SourceWriter, path: str):
         import ctypes
         import ctypes.util
+
         self.w, self.path = writer, path
         libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6", use_errno=True)
         self.fd = libc.inotify_init1(os.O_NONBLOCK)
@@ -426,6 +509,7 @@ class ResWitness:
 
     def poll(self) -> int:
         import struct
+
         n = 0
         while True:
             try:
@@ -436,9 +520,14 @@ class ResWitness:
             while off < len(buf):
                 _, mask, _, ln = struct.unpack_from("iIII", buf, off)
                 off += 16 + ln
-                self.count += 1; n += 1
-                self.w.observe(obs_id=f"res:{self.count}", effect="yes", canary_id=self.canary_id if hasattr(self, "canary_id") else "",
-                               mask=mask)
+                self.count += 1
+                n += 1
+                self.w.observe(
+                    obs_id=f"res:{self.count}",
+                    effect="yes",
+                    canary_id=self.canary_id if hasattr(self, "canary_id") else "",
+                    mask=mask,
+                )
         self.w.value = self.count
         return n
 

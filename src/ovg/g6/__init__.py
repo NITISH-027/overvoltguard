@@ -3,6 +3,7 @@ G6 holds the approved digest of each tool manifest and compares it to the live m
 It never fetches a tool and never approves a change. A changed surface loses approval until renewed on the admin path.
 Scope note (D-27): the effect classes built so far (FREAD, FWRITE, HTTP, MSG) have no tool-call effect. The gate here is
 checked before a token by G5 when a tool_id is given. A real tool-calling executor does not exist in this build."""
+
 import hashlib
 import sqlite3
 import threading
@@ -20,7 +21,9 @@ def manifest_digest(manifest: bytes) -> str:
 class G6:
     def __init__(self, path: str = ":memory:"):
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
-        self.db.execute("CREATE TABLE IF NOT EXISTS pin(tool TEXT PRIMARY KEY, digest TEXT NOT NULL, approved INTEGER NOT NULL)")
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS pin(tool TEXT PRIMARY KEY, digest TEXT NOT NULL, approved INTEGER NOT NULL)"
+        )
         self.lock = threading.Lock()
 
     def approve(self, tool_id: str, manifest: bytes, admin: bool = False) -> None:
@@ -43,6 +46,8 @@ class G6:
             return False, "PIN:UNREADABLE"
         if manifest_digest(bytes(live)) != row[0]:
             with self.lock:
-                self.db.execute("UPDATE pin SET approved=0 WHERE tool=?", (tool_id,))   # a changed surface loses approval
+                self.db.execute(
+                    "UPDATE pin SET approved=0 WHERE tool=?", (tool_id,)
+                )  # a changed surface loses approval
             return False, "PIN:MISMATCH"
         return True, "PIN:MATCH"

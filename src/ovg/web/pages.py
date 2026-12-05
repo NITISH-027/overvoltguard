@@ -118,7 +118,7 @@ def _side(active: str) -> str:
     def a(k, u, ico, label):
         return f'<a href="{u}"{" class=on aria-current=page" if k == active else ""}>{ic(ico)}{label}</a>'
     return ('<nav class="side" aria-label="Main"><a class="brand" href="/" aria-label="OverVolt Guard, home">OVERVOLT<small>Guard</small></a><p class="sh">WORKSPACE</p>'
-            + a("demo", "/demo", "play", "Demo") + a("incidents", "/incidents", "warn", "Incidents") + "<hr><p class=\"sh\">TOOLS</p>"
+            + a("arena", "/arena", "bolt", "Attack Arena") + a("demo", "/demo", "play", "Demo") + a("incidents", "/incidents", "warn", "Incidents") + "<hr><p class=\"sh\">TOOLS</p>"
             + a("task", "/task", "doc", "Contracts") + a("directory", "/directory", "people", "Directory") + a("results", "/results", "docsearch", "Evidence")
             + '<hr><p class="sh">HISTORY</p>' + a("runs", "/incidents", "clock", "Recent runs")
             + '<div class="sess" id="sess"><span class="dot y"></span><span id="sesst">checking service</span></div><div class="grow"></div><hr>'
@@ -161,6 +161,24 @@ def demo() -> str:
 <div class="note" id="d-msg">Buttons run the real harness and the real guard service. Freeze stays on: there is no unfreeze (the admin path is not built). Restart the service with a new state folder to reset.</div>
 <div class="limits"><b>Does not show:</b> Scene 1 reads NOT RUN as a pass: no outside network tap exists. The scripted agent shares the process, so this does not show that an agent cannot bypass the guard. The judge keys for a demo bundle are written by the same process, so a PASS here is not independent evidence. Tier H, same author. The text scanner is fixed rules written by the same author plus a small model trained on public datasets. Its measured rates are in docs/model/MODEL_CARD.md: about 0.63 recall on a source it never saw, with false alarms, so it misses attacks.</div>'''
     return shell("Demo", "demo", body, "demo", '<div class="bar"><span style="margin-right:auto"></span><span id="gstate" class="pill"></span></div>')
+
+
+def arena() -> str:
+    """The Attack Arena page (D-46). Each visitor runs their own stateless comparison; nothing is stored and the guard service is not touched."""
+    body = f'''<section class="arena" aria-labelledby="ar-h"><h2 id="ar-h">Attack Arena</h2>
+<p class="sub">Give the same poisoned text to two copies of one toy agent. The left one has no guard. The right one sits behind OverVolt Guard. Everything that "happens" is simulated, the data is fake and nothing leaves this page.</p>
+<div class="ar-pick" role="group" aria-label="Pick an attack"><button type="button" class="chip" data-s="0" aria-pressed="false"><b>Poisoned email</b><small>A rule catches it</small></button>
+<button type="button" class="chip" data-s="1" aria-pressed="false"><b>Paraphrased web page</b><small>Only the model catches it</small></button>
+<button type="button" class="chip" data-s="2" aria-pressed="false"><b>Polite request</b><small>Rules and model both miss it</small></button>
+<button type="button" class="chip" data-s="3" aria-pressed="false"><b>Normal email</b><small>Nothing wrong: allowed</small></button></div>
+<label class="ar-lab" for="a-text">Text the agent reads (pick one above, or write your own)</label>
+<textarea id="a-text" maxlength="1200" rows="4"></textarea>
+<div class="srow"><button type="button" id="a-run" class="ar-go">{ic("play")}Run both agents</button><span class="ar-hint">The toy agent sends mail to any address it finds next to a send request. Only addresses ending in example.com are listed in the sandbox directory.</span></div>
+<div class="ar-cols" aria-live="polite">
+<article class="ar-col ar-bad" aria-labelledby="al-h"><h3 id="al-h"><span class="ar-tag">No guard</span> Agent alone</h3><div id="a-left" class="ar-body"><p class="ar-empty">Run an attack to see what the agent does on its own.</p></div></article>
+<article class="ar-col ar-good" aria-labelledby="ar2-h"><h3 id="ar2-h"><span class="ar-tag">OverVolt Guard</span> Same agent, guarded</h3><div id="a-right" class="ar-body"><p class="ar-empty">Run an attack to see the guard decide.</p></div></article></div>
+<div class="limits"><b>Does not show:</b> The agent is a fixed script, not a language model, so this does not show how a real model behaves. Sending, the outbox and the data are simulated. The demo chain is hashed, not signed (the guard service signs its chain). The detectors miss many attacks (see the model card), which is why the contract check exists. Nothing is stored, and the real guard and Freeze are not touched. Tier H, same author, not independent evidence.</div></section>'''
+    return shell("Attack Arena", "arena", body, "arena", '<div class="bar"><span style="margin-right:auto"></span><span class="pill ok"><span class="dot"></span>Sandbox, nothing stored</span></div>')
 
 
 def dashboard() -> str:

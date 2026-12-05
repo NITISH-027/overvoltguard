@@ -141,13 +141,21 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
         def api_post(self, path: str):
             if self.headers.get("X-OVG") != "1":
                 return self.jsend({"ok": False, "reason": "missing header"}, 403)
-            n = min(int(self.headers.get("Content-Length") or 0), 4096)
+            n = min(int(self.headers.get("Content-Length") or 0), 8192)
             try:
                 body = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
                 return self.jsend({"ok": False, "reason": "bad json"}, 400)
             op = path.rsplit("/", 1)[-1]
             name = str(body.get("bundle", ""))
+            if op in ("arena", "arena_verify"):          # stateless sandbox (D-46): no service, no shared state, no Freeze
+                from ..web import arena
+                try:
+                    if op == "arena":
+                        return self.jsend(arena.run(str(body.get("text", "")), str(body.get("owner", ""))))
+                    return self.jsend(arena.verify_chain(body.get("records")))
+                except Exception as e:
+                    return self.jsend({"ok": False, "reason": "error: " + type(e).__name__})
             with big:
                 try:
                     if op == "attack":
@@ -212,6 +220,8 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
                 return self.send(200, pages.dashboard().encode())
             if u.path == "/demo":
                 return self.send(200, pages.demo().encode())
+            if u.path == "/arena":
+                return self.send(200, pages.arena().encode())
             if u.path == "/results":
                 return self.send(200, pages.results().encode())
             if u.path == "/directory":

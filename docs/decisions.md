@@ -147,3 +147,9 @@ Bug found and fixed: the first scoring pass fed decoded variants to the model an
 Demo page: chosen from 4 paraphrase pages tried; 2 were flagged and 2 were missed. The page shown is one that is flagged, which is a choice, and the card says so.
 Known false alarms: "hello" and a code line give BORDERLINE (X-MDL-06).
 Tests: X-MDL-01 to X-MDL-09 (09 NOT RUN), X-AGT-01.
+
+## D-46 Attack Arena (patch 5)
+Decision: add /arena, a stateless side by side of one toy agent with and without the guard. The guard side uses the real scan() (rules and model), a sandbox directory (two example.com addresses) and one contract clause, and builds a throwaway hash chain that is re-derived on Verify. It does not call the guard service, store anything or touch Freeze, so each visitor has their own run. Owner approval only lifts a content hold; the contract check still runs after it, so approval cannot widen what the contract allows.
+Why: a judge can type text and see the harm on the left and the refusal on the right, which is quicker to feel than the step lists. Reading used: a hackathon demo guide built around one blocked case, and prompt-injection write-ups that say a send tool turns a wrong answer into a wrong action.
+Honest limits: the agent is a script, not a language model. The chain here is hashed, not signed. The example texts were picked after trying variants (the Paraphrased page was reworded after the first version tripped a rule, and the Polite request was chosen because both detectors score it low), so they illustrate the layers and are not a measured rate. Tier H.
+Tests: X-ARN-01 to X-ARN-05. X-ARN-06 NOT RUN.

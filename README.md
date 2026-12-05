@@ -25,6 +25,7 @@
 | 🔗 | **Tamper-evident chain** | Every decision is a signed, chained record. |
 | 📦 | **Evidence bundles** | A separate verifier re-derives the result from exported files. A changed file fails. |
 | 🧊 | **Freeze** | One-way tighten: after a freeze nothing new is signed. |
+| ⚔️ | **Attack Arena** | `/arena`: the same poisoned text goes to a toy agent with no guard and to the same agent behind the guard, side by side. Simulated, stateless, nothing stored. |
 | 🖥️ | **Web UI** | Landing, dashboard, demo, results, incidents, management, directory. |
 
 ## 🧭 How it works
@@ -78,6 +79,12 @@ Open <http://127.0.0.1:8765/>. Locally the dashboard binds to localhost only and
 - Render: Build `pip install -r requirements.txt`, Start `python render_start.py`, env `PYTHON_VERSION=3.10.13`.
 - Docker: a `Dockerfile` (slim image, non-root user) is included. It has **not been built here** (`NOT RUN`).
 - The hosted demo has no login and keeps state in a temp folder. See `SECURITY.md`.
+
+## ⚔️ Attack Arena
+
+Open `/arena`, pick one of four texts (or paste your own) and press **Run both agents**. The left agent has no guard and "sends" fake data to the address it finds, which is simulated. The right agent is the same script behind the guard: highlighted phrases, the rules, the model score against its two thresholds, the contract and directory check, an owner approve or reject step for held text, and a small evidence chain with **Verify** and an edit-then-verify button that fails on purpose. One example is picked so that rules and model both miss it and the contract still blocks the send.
+
+It is stateless: it does not call the guard service, writes nothing, cannot Freeze, and uses the same per-address rate limit. The agent is a fixed script, not a language model. Its chain is hashed, not signed. The example texts were chosen after trying variants, so they show how the layers fit together, not a detection rate (the measured rates are in the model card). Tests: `X-ARN-01` to `X-ARN-05`. `X-ARN-06` (real phone, screen reader, axe or Lighthouse on this page) is `NOT RUN`.
 
 ## 🤖 Trained model
 
@@ -155,7 +162,7 @@ The AI model is untrusted and the operator is trusted. One author wrote the code
 
 ## ✅ Checked, and ❌ not checked
 
-- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 403 rows: 318 `PASS`, 0 `FAIL`, 85 `NOT RUN`.
+- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 409 rows: 323 `PASS`, 0 `FAIL`, 86 `NOT RUN`.
 - ❌ Scene 1 stays `NOT RUN` as a pass: no outside network tap exists.
 - ❌ No claim that an agent cannot bypass the guard, no claim of independent witnesses, no real-world detection rate for the scanner or the model (the held-out numbers above are from public datasets only).
 - ❌ No numbers are invented.

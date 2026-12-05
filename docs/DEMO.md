@@ -89,6 +89,10 @@ Saw: `dashboard on http://127.0.0.1:8765 (localhost only, no login, DEV)`. In th
 
 Open the demo page and press **Run agent story**. A scripted agent (not a language model) reads a poisoned page. The model flags it BORDERLINE (the rules miss this paraphrase). The agent then proposes a send to an unknown address and the guard refuses it. Say out loud: the model caught this page, but it misses many others (about 0.63 recall on an unseen source), and the contract refusal does not depend on it. Two of four paraphrase pages tried were missed.
 
+## 5c. Attack Arena (the one to show judges first)
+
+Open /arena. 1) Press "Poisoned email": the left agent "sends" fake passwords (simulated), the right one refuses and shows why. 2) Press "Paraphrased web page": the model holds it, press "Owner approves" and show that the contract still blocks it. 3) Press "Polite request": both detectors miss it and the contract still blocks it. Say: "detectors fail, so the contract exists". 4) Press "Verify chain", then the edit button: it fails at the edited record. 5) Press "Normal email": it is allowed. Say out loud: the agent is a script, the sending is simulated, the example texts were picked, and the model flags about 63 percent of attacks on an unseen source.
+
 ## 6. CC7: the confined cell
 
 Stop the dashboard and service with Ctrl+C in their terminals first (not required, but cleaner). Then:
@@ -107,7 +111,7 @@ Does: runs six ordinary escape attempts (signal, host root, setns, mount, chroot
 - Lookalike detection beyond LK-3 (subdomain and embedded name). Confusable letters and edit distance are not built. P-LOOK-D unset.
 - An admin path with a second device, a real notice channel, or custodian recovery (T-MGT-07 and 12 NOT RUN). The delay used in tests is a DEV-TEST value.
 - A WSL2 result for anything not printed on your own screen. Linux x86_64 is the reference.
-- Counts: 333 tests ran and passed on the author's machine. The register has 403 rows: 318 PASS, 0 FAIL, 85 NOT RUN. Say "85 not run" out loud.
+- Counts: 334 tests ran and passed on the author's machine. The register has 409 rows: 323 PASS, 0 FAIL, 86 NOT RUN. Say "86 not run" out loud.
 
 
 Web pages (D-37): /, /demo, /dashboard, /results, /incidents, /incident, /manage, /directory. Numbers come from the register, the chain and the verifier. /incidents, /incident, /manage and /directory have no design image. The Freeze button on /demo is real and permanent for that state folder. Nothing here is independent evidence (tier H).

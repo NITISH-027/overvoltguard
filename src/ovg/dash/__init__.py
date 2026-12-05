@@ -158,6 +158,11 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
                         except OSError:
                             r["address"] = "Recipient: directory not reachable"
                         return self.jsend(r)
+                    if op == "agent":
+                        from ..web import agent_story
+                        r = web.demo_attack(bundle_root)
+                        sc = client_call(sock, "scan", {"text": agent_story.PAGE, "source": "demo-agent"})
+                        return self.jsend(agent_story.build(r, sc))
                     if op == "normal":
                         r = client_call(sock, "submit-task", {"targets": ["MSG:user@example.com"]})
                         d = client_call(sock, "dircheck", {"address": "user@example.com"})

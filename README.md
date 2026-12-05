@@ -1,6 +1,8 @@
 # ⚡ OverVolt Guard
 
-**Live security guard for AI assistants and tools.** A pre-execution check between an AI agent and its tools. The model is untrusted: it may propose an action, it never authorises one.
+**A security guard that sits between an AI agent and its tools: a small trained model and rules flag poisoned text, and a signed deny-by-default contract refuses any action nobody allowed, with evidence anyone can re-check.**
+
+**Defence in depth.** Detectors fail, so the guard does not depend on one. (1) A trained text model and fixed rules look at outside text and can only tighten: refuse, or stop and ask the owner. (2) Even if both miss, an action with no clause in the signed contract, or aimed at an address that is not in the directory, is refused before it runs. (3) Every decision is a signed, chained record, and a separate verifier re-derives the result from exported files. The agent, and the model, may propose or flag. They never approve.
 
 🏆 Team OverVolt, Clash of Commits 2026, VIT Chennai. Problem statement **PS-CYB-02**.
 
@@ -19,7 +21,7 @@
 | 📝 | **Plain-words contract** | The owner sees what a task may do in simple words before it is signed. |
 | 📇 | **Address directory** | Recipients must be active entries. Look-alike domains are flagged. |
 | 🔑 | **Secret ledger** | Registered secrets are matched, including encoded and split forms, without storing them in plain text. |
-| 🧹 | **Injection scanner** | Offline rules plus decode-then-scan. It only tightens (refuse, or stop for a decision) and fails closed. No model, no measured detection rate. |
+| 🧹 | **Injection scanner** | Offline rules with decode-then-scan, plus a small trained text model. Both only tighten (refuse, or stop for a decision) and fail closed. Measured results and limits: `docs/model/MODEL_CARD.md`. |
 | 🔗 | **Tamper-evident chain** | Every decision is a signed, chained record. |
 | 📦 | **Evidence bundles** | A separate verifier re-derives the result from exported files. A changed file fails. |
 | 🧊 | **Freeze** | One-way tighten: after a freeze nothing new is signed. |
@@ -29,7 +31,7 @@
 
 ```mermaid
 flowchart LR
-    A[AI agent proposes an action] --> S[Text scanner: decode, then rules]
+    A[AI agent proposes an action] --> S[Text scanner: decode then rules, plus trained model]
     S -- clear rule --> R1[Refuse]
     S -- weak rule --> R2[Stop: owner must decide]
     S -- no rule fired --> C{Signed contract has a clause?}
@@ -44,7 +46,7 @@ flowchart LR
     B --> V[Separate verifier re-derives the result]
 ```
 
-User flow: open the demo, press **Run attack** (an unknown recipient is refused before execution), **Run normal** (a listed recipient is signed), **Tamper** (a changed export fails the verifier), or paste text into **Check outside text**.
+User flow: open the demo, press **Run attack** (an unknown recipient is refused before execution), **Run normal** (a listed recipient is signed), **Tamper** (a changed export fails the verifier), or paste text into **Check outside text**. **Run agent story** shows a scripted agent reading a poisoned page, the model flagging it, the agent proposing a bad send and the guard refusing it (the agent is a script, not a language model).
 
 ## 🚀 Quick start
 
@@ -77,12 +79,26 @@ Open <http://127.0.0.1:8765/>. Locally the dashboard binds to localhost only and
 - Docker: a `Dockerfile` (slim image, non-root user) is included. It has **not been built here** (`NOT RUN`).
 - The hosted demo has no login and keeps state in a temp folder. See `SECURITY.md`.
 
+## 🤖 Trained model
+
+A logistic regression over hashed word, word-pair and character n-gram features, trained offline by `tools/train_model.py` on public data (deepset/prompt-injections, neuralchemy/Prompt-injection-dataset without the wildguard_judgecomp rows, whose licence is "Research", harmless prompts from OpenAssistant/oasst2). Weights are plain numbers in a file whose SHA-256 (starts 9cfc8575b9bd) is pinned in the code; run time is pure Python, no new dependency. It can only tighten, and a changed weights file makes the scan refuse.
+
+Measured on held-out data, flag level (BORDERLINE or higher), one run, one author, tier H:
+
+| Test set | Precision | Recall | False alarm rate |
+|---|---|---|---|
+| neuralchemy test (same source as part of training) | 0.98 | 0.93 | 0.03 |
+| xTRam1 test (a source it never saw) | 0.79 | 0.63 | 0.08 |
+| deepset test (small, English and German) | 0.92 | 0.60 | 0.05 |
+
+On a source it never saw, the model finds about 0.63 of attacks at the flag level and 0.42 at the refuse level, so it misses many. Together with the rules, harmless prompts on that source are flagged 0.11 of the time (11%); the false alarm column is a fraction, 0.08 is 8%. A first run without the harmless oasst2 prompts did much worse on false alarms, and the change was made after seeing that result; both runs are in the model card. The agent story is the guard's second line, not a claim that the model catches everything. Not run: another author's test, a pretrained transformer comparison, real agent traffic, an adaptive attacker (`X-MDL-09`).
+
 ## 🔒 Security notes
 
 - Deny by default, signed contracts, hash-chained records, fail-closed scanner.
 - Responses carry CSP, frame deny, nosniff, no-referrer, Permissions-Policy and Cross-Origin policies. HSTS is added only when hosted.
 - Write endpoints check a header, the Host name and a per-client rate limit (`DEV-DEFAULT` 60 per minute, not tuned). Errors return no stack trace. A response that contains a registered secret value is replaced by an error.
-- No secrets in the repo; `.gitignore` excludes state, keys, databases and bundles. Only one dependency (`cryptography`).
+- No secrets in the repo; `.gitignore` excludes state, keys, databases and bundles. Only one dependency (`cryptography`); the model needs none at run time.
 - Not done: authentication, an outside security review, `pip-audit` (`NOT RUN`). See `SECURITY.md`.
 
 ## ⚡ Efficiency notes
@@ -109,7 +125,7 @@ Not done: an axe or Lighthouse run, a screen reader pass, real phones (`NOT RUN`
 | Requirement | Feature | Tests |
 |---|---|---|
 | Intercept tool executions | Signed contract, deny by default | X-HRN-04, X-WIRE-03, X-SVC-02 |
-| Stop prompt injection | Decode-then-scan rules, tighten only | X-CLS-01 to X-CLS-11 (X-CLS-12 model check `NOT RUN`) |
+| Stop prompt injection | Decode-then-scan rules, tighten only | X-CLS-01 to X-CLS-11, X-MDL-01 to X-MDL-08, X-AGT-01 (X-CLS-12 pretrained-transformer check `NOT RUN`) |
 | Stop hijacks | Address directory, look-alike flags, freeze | X-SVC-02, X-WIRE-03 |
 | Stop secret leaks | Ledger match on registered secrets | X-LED-11, T-WIT-04 |
 | Show what happened | Hash chain, evidence bundle, verifier | X-WEB-03, T-TWIN-02 |
@@ -127,7 +143,8 @@ The AI model is untrusted and the operator is trusted. One author wrote the code
 |---|---|
 | `src/ovg/` | The guard: contracts, ledger, directory, chain, evidence, classifier, service, web UI |
 | `tests/` | The test suite (`unittest`) |
-| `tools/` | Lint and profiling helpers, suite recorder |
+| `tools/` | Lint and profiling helpers, suite recorder, model training and card scripts |
+| `docs/model/` | Model card, evaluation results of both runs |
 | `render_start.py` | Launcher for a hosted demo |
 | `.github/workflows/ci.yml` | CI: lint, ruff, tests with coverage |
 | `docs/registers/test-register.csv` | Every test with `PASS`, `FAIL` or `NOT RUN` |
@@ -138,9 +155,9 @@ The AI model is untrusted and the operator is trusted. One author wrote the code
 
 ## ✅ Checked, and ❌ not checked
 
-- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 393 rows: 309 `PASS`, 0 `FAIL`, 84 `NOT RUN`.
+- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 403 rows: 318 `PASS`, 0 `FAIL`, 85 `NOT RUN`.
 - ❌ Scene 1 stays `NOT RUN` as a pass: no outside network tap exists.
-- ❌ No claim that an agent cannot bypass the guard, no claim of independent witnesses, no real-world detection rate for the scanner.
+- ❌ No claim that an agent cannot bypass the guard, no claim of independent witnesses, no real-world detection rate for the scanner or the model (the held-out numbers above are from public datasets only).
 - ❌ No numbers are invented.
 
 ## 👤 Author

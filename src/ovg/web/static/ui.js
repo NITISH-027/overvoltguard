@@ -59,7 +59,7 @@ if(page==="home"){
 
 /* ---------- demo canvas ---------- */
 if(page==="demo"){
-  var lastBundle=null,btns=["attack","normal","tamper","freeze","verify"];
+  var lastBundle=null,btns=["attack","normal","tamper","freeze","verify","agent"];
   function busy(b){btns.forEach(function(k){$("b-"+k).disabled=b})}
   function flow(n,bad){var li=$("flow").children;for(var i=0;i<li.length;i++)li[i].className=i<n?"":"todo"}
   function ev(v){var b=$("l-ev");if(!v){b.className="badge n";b.textContent="NO RUN YET";return}
@@ -77,6 +77,11 @@ if(page==="demo"){
       if(r.verdict!=="CLEAR"){$("d-res").className="big";$("d-res").textContent=r.verdict==="REFUSE"?"CONTENT REFUSED":"NEEDS DECISION"}
     });}
   $("s-go").onclick=chk;[1,2,3].forEach(function(i){$("s-ex"+i).onclick=function(){$("s-text").value=EX["s"+i];chk()}});
+  $("b-agent").onclick=function(){busy(1);msg("Running the agent story...");post("agent").then(function(r){busy(0);
+    if(!r.ok){msg("Failed: "+(r.reason||"error"));return}
+    lastBundle=r.bundle;
+    $("story").innerHTML=r.steps.map(function(x){return '<li class="st-'+esc(x.state)+'"><b>'+esc(x.who)+':</b> '+esc(x.what)+(x.detail?'<blockquote>'+esc(x.detail)+'</blockquote>':'')+'</li>'}).join("");
+    ev(r.verify);flow(5);msg(r.label+" Bundle: "+r.bundle)});};
   $("b-attack").onclick=function(){busy(1);msg("Running Scene 1 in the harness...");post("attack").then(function(r){busy(0);
     if(!r.ok){msg("Failed: "+(r.reason||"error"));return}
     lastBundle=r.bundle;var a=r.attack_decision||{};

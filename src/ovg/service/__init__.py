@@ -26,6 +26,7 @@ from ..g2v.signer import Submission
 from ..g3b.common import Config, RootProfile
 from ..g8.chain import ChainRecorder, KeyWindow, MemoryAnchor, raw_pub
 from ..ledger import Ledger, LedgerParams, LedgerRefusal
+from ..classifier.model import model_id
 from ..classifier import scan as scan_content, REFUSE as CLS_REFUSE, BORDERLINE as CLS_BORDERLINE
 from ..harness.harness import DEV_PARAMS      # DEV-TEST values, printed in the manifest
 from ..store import ConsumeStore
@@ -195,7 +196,10 @@ class GuardService:
         if r["verdict"] != "CLEAR":
             st = "REFUSED" if r["verdict"] == CLS_REFUSE else "NEEDS_DECISION"
             dg = bytes.fromhex(r["digest"]) if r["digest"] else None
-            r["change_id"] = self._policy("TIGHTEN", "content-scan:" + r["verdict"].lower(), st, after=dg)
+            kind = "content-scan:" + r["verdict"].lower()
+            if any(h["rule"].startswith("R-MODEL") for h in r["hits"]):
+                kind += ":model-" + model_id()          # the record names which weights voted (first 12 hex of their pinned sha256)
+            r["change_id"] = self._policy("TIGHTEN", kind, st, after=dg)
         return r
 
     def op_scan(self, a: Dict) -> Dict:

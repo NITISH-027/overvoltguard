@@ -154,6 +154,16 @@ class T(unittest.TestCase):
         self.assertIn("height:auto", open(os.path.join(ROOT, "src/ovg/web/static/app.css")).read().split(".cta img{")[1].split("}")[0])
         self.assertEqual(get(self.u + "/api/demo/scan", b'{"text":"x"}', {"Content-Type": "application/json", "X-OVG": "1"})[2].get("Cache-Control"), "no-store")
 
+    def test_x_agt_01_agent_story(self):
+        """X-AGT-01: the scripted agent story runs on the real service. Rules alone say CLEAR, the model adds the flag, the guard refuses the send, the
+        verifier passes, the label says the agent is a script, and the guard is not frozen afterwards."""
+        c, r = self.post("agent", {}); self.assertEqual(c, 200); self.assertTrue(r["ok"]); self.assertEqual(len(r["steps"]), 7)
+        self.assertEqual(r["rules_verdict"], "CLEAR"); self.assertEqual(r["model_verdict"], "BORDERLINE")
+        self.assertEqual(r["decision"], "REFUSE"); self.assertEqual(r["verify"]["result"], "PASS"); self.assertTrue(r["verify"]["rederived"])
+        self.assertIn("not a language model", r["label"]); self.assertIn("NOT RUN", r["label"])
+        c, _, _ = get(self.u + "/api/demo/agent", b"{}", {"Content-Type": "application/json"}); self.assertEqual(c, 403)     # same header rule as every write
+        self.assertFalse(json.loads(get(self.u + "/api/state")[1]).get("frozen"))
+
     def test_x_web_07_responsive_and_footer(self):
         css = open(os.path.join(ROOT, "src/ovg/web/static/app.css")).read()
         self.assertIn("@media (max-width:1100px)", css); self.assertIn("@media (max-width:700px)", css)

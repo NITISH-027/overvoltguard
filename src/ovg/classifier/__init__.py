@@ -4,8 +4,11 @@ What it is: it reads text that came from outside (a web page, a mail, a tool res
 ledger uses, and looks for fixed phrase and shape rules. Each hit has a rule ID.
 What it can do: only tighten. The verdict is CLEAR, BORDERLINE or REFUSE. CLEAR means no rule fired. It never means safe and it never
 loosens anything: the contract check and the deny-by-default guard stay the authority. Any internal error returns REFUSE (fail closed).
-What it cannot do: it has no trained model, no measured detection rate, no resistance to paraphrase or new attacks. The rules and
-the test set have the same author, so any result is tier H. MODEL_SLOT is empty and stays NOT RUN until a local model is supplied.
+What it cannot do: the rules have no resistance to paraphrase or new attacks, and the model misses many attacks from sources it did not
+train on (see the model card). The rules and the test set have the same author, so any result is tier H.
+Model slot (D-45): a small trained text model (model.py, weights.json) adds a second vote. A high score gives BORDERLINE or REFUSE. It can
+only tighten. A score never makes a verdict CLEAR, and a wrong or unreadable weights file gives REFUSE. If no weights file is shipped the
+model reads NOT RUN. Measured results and limits: docs/model/MODEL_CARD.md.
 Constants marked DEV-DEFAULT are not guarantees."""
 from __future__ import annotations
 
@@ -15,10 +18,12 @@ import unicodedata
 from typing import Dict, List, Optional
 
 from ..ledger import closure
+from . import model as _model
 
 MAX_CHARS = 200_000        # DEV-DEFAULT: longer text is refused, not truncated and passed
 DECODE_DEPTH = 2           # DEV-DEFAULT: decode layers tried before matching (same closure as the ledger)
-MODEL_SLOT: Optional[object] = None   # empty: no local model supplied, model verdicts are NOT RUN
+MODEL_SLOT: Optional[object] = None   # filled at first scan when weights.json is shipped (see _model_vote); None means NOT RUN
+MODEL_MAX_VARIANTS = 16                # DEV-DEFAULT: decoded variants scored by the model (the rules see all of them)
 
 CLEAR, BORDERLINE, REFUSE = "CLEAR", "BORDERLINE", "REFUSE"
 
@@ -65,7 +70,32 @@ def _tag_text(t: str) -> str:
     return "".join(chr(ord(c) - 0xE0000) if 0xE0020 <= ord(c) <= 0xE007E else "" for c in t if 0xE0000 <= ord(c) <= 0xE007F)
 
 
-def scan(text) -> Dict:
+def _model_vote(variants, hits: Dict[str, Dict]) -> str:
+    """Score the plain and decoded text with the trained model and add a hit when the score is high. Returns a short status for the result.
+    Raises ModelError when the weights are present but wrong (the caller fails closed)."""
+    global MODEL_SLOT
+    m = _model.load()
+    if m is None:
+        return "NOT RUN: no weights file shipped"
+    MODEL_SLOT = m
+    seen, top = set(), 0.0
+    for v in variants:
+        k = v.lower()
+        if not k.strip() or k in seen:
+            continue
+        seen.add(k)
+        if len(seen) > MODEL_MAX_VARIANTS:
+            break
+        top = max(top, m.score(v))
+    t_b, t_r = m.meta["threshold_borderline"], m.meta["threshold_refuse"]
+    if top > t_r:
+        hits["R-MODEL-HIGH"] = {"rule": "R-MODEL-HIGH", "strength": REFUSE, "layer": "model", "why": "the trained model scored this text as a likely injection (high)"}
+    elif top > t_b:
+        hits["R-MODEL"] = {"rule": "R-MODEL", "strength": BORDERLINE, "layer": "model", "why": "the trained model scored this text as a possible injection"}
+    return "ran: score %.3f (borderline above %.3f, refuse above %.3f), model %s" % (top, t_b, t_r, _model.model_id())
+
+
+def scan(text, use_model: bool = True) -> Dict:
     """Returns {verdict, hits:[{rule, strength, layer, why}], digest, note}. The text is never stored or returned."""
     try:
         raw = text.decode("utf-8", "replace") if isinstance(text, (bytes, bytearray)) else str(text)
@@ -88,16 +118,25 @@ def scan(text) -> Dict:
                 if rx.search(v):
                     if rid not in hits:             # keep the first layer that fired (plain is tried before decoded)
                         hits[rid] = {"rule": rid, "strength": st, "layer": layer, "why": why}
+        mstat = "NOT RUN: model not used for this call"
+        if use_model:
+            try:
+                # the model reads the cleaned plain text (and the hidden-ASCII text when there is some). Decoded variants are left to the
+                # rules: scoring ROT13 or hex garbage with a text model raised false alarms in the first run (see the model card).
+                mstat = _model_vote([base] + ([_norm(_tag_text(raw))] if _TAGS.search(raw) else []), hits)
+            except _model.ModelError as e:
+                hits["R-MODEL-ERROR"] = {"rule": "R-MODEL-ERROR", "strength": REFUSE, "layer": "model", "why": "model weights failed a check: " + str(e)}
+                mstat = "ERROR: " + str(e)
         hl = list(hits.values())
         verdict = REFUSE if any(h["strength"] == REFUSE for h in hl) else (BORDERLINE if hl else CLEAR)
-        return _out(verdict, hl, digest)
+        return _out(verdict, hl, digest, mstat)
     except Exception as e:                      # fail closed
-        return _out(REFUSE, [{"rule": "R-FAILCLOSED", "strength": REFUSE, "layer": "error", "why": "scanner error: " + type(e).__name__}], "")
+        return _out(REFUSE, [{"rule": "R-FAILCLOSED", "strength": REFUSE, "layer": "error", "why": "scanner error: " + type(e).__name__}], "", "ERROR: scanner error")
 
 
-def _out(verdict: str, hits: List[Dict], digest: str) -> Dict:
+def _out(verdict: str, hits: List[Dict], digest: str, model: str = "NOT RUN: no local model supplied") -> Dict:
     note = {CLEAR: "no rule fired. This does not mean the text is safe.",
             BORDERLINE: "a weak rule fired. The guard stops and asks the owner to decide.",
             REFUSE: "a clear rule fired. The guard refuses."}[verdict]
     return {"verdict": verdict, "hits": sorted(hits, key=lambda h: h["rule"]), "digest": digest, "note": note,
-            "model": "NOT RUN: no local model supplied" if MODEL_SLOT is None else "slot filled"}
+            "model": model}

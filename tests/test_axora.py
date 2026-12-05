@@ -4,7 +4,7 @@ how often they fire on real traffic. Measured effect on public sets: docs/model/
 import base64, json, os, re, unittest
 
 from ovg.classifier import scan, axora_rules
-from axora_cases import ATTACK, BENIGN
+from .axora_cases import ATTACK, BENIGN
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 RANK = {"CLEAR": 0, "BORDERLINE": 1, "REFUSE": 2}

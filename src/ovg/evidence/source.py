@@ -9,9 +9,11 @@ No numeric parameter has a default. Params must be given in full. Tests use DEV-
 from __future__ import annotations
 
 import ctypes
+import errno
 import ctypes.util
 import os
 import struct
+import sys
 import threading
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
@@ -229,6 +231,11 @@ def att_status(runtime_log: Sequence[Dict], blobs: Sequence[bytes], genesis: byt
 IN_OPEN, IN_NONBLOCK, IN_CLOEXEC = 0x20, 0o4000, 0o2000000
 
 
+def inotify_available() -> bool:
+    """True only on Linux. Elsewhere (for example native Windows) there is no libc inotify, so the E2 witness cannot run and says so."""
+    return sys.platform.startswith("linux")
+
+
 class ResourceWitness:
     """E2. Counts opens of registered objects by non-accessor identities, by object identity and by digest.
 
@@ -242,6 +249,8 @@ class ResourceWitness:
     """
     def __init__(self, writer: SourceWriter, identities: Set[Tuple[int, int]], digests: Set[bytes],
                  digest_fn: Callable[[bytes], bytes]):
+        if not inotify_available():            # same behaviour on Linux; a clear error elsewhere instead of a TypeError from ctypes
+            raise OSError(errno.ENOSYS, "E2 resource witness needs Linux inotify (this platform: " + sys.platform + ")")
         self.w, self.ids, self.digests, self.digest_fn = writer, identities, digests, digest_fn
         libc = ctypes.CDLL(ctypes.util.find_library("c") or None, use_errno=True)
         self.fd = libc.inotify_init1(IN_NONBLOCK | IN_CLOEXEC)

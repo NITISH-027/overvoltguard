@@ -180,7 +180,7 @@ The AI model is untrusted and the operator is trusted. One author wrote the code
 
 ## ✅ Checked, and ❌ not checked
 
-- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 422 rows: 333 `PASS`, 0 `FAIL`, 89 `NOT RUN`.
+- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 424 rows: 334 `PASS`, 0 `FAIL`, 90 `NOT RUN`.
 - ❌ Scene 1 stays `NOT RUN` as a pass: no outside network tap exists.
 - ❌ No claim that an agent cannot bypass the guard, no claim of independent witnesses, no real-world detection rate for the scanner or the model (the held-out numbers above are from public datasets only).
 - ❌ No numbers are invented.

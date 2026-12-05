@@ -1,13 +1,13 @@
 """T-ATT-01 to 03 and T-WIT-01 to 12. Parameters are DEV-TEST values set here, not chosen parameters.
 Sources are in-process doubles run by the guard's own operator, so none of this shows tier O independence."""
-import hashlib, os, shutil, tempfile, unittest
+import hashlib, os, shutil, sys, tempfile, unittest
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 from cryptography.hazmat.primitives import serialization
 
 from ovg.evidence import label as L
-from ovg.evidence.source import (AttemptTap, NetTap, Params, ResourceWitness, SinkWitness, SourceWriter, att_status,
+from ovg.evidence.source import (inotify_available, AttemptTap, NetTap, Params, ResourceWitness, SinkWitness, SourceWriter, att_status,
                                  check_stream, clock_agrees, effective_tier, seal, source_status, unseal)
 from ovg.executors.net import DevSinkAdapter
 from ovg.g8.chain import KeyWindow, raw_pub
@@ -151,6 +151,8 @@ class TestWit(Base):
         self.assertEqual(self.status(w2)[0], "OK")  # reads clean although a canary was delivered: the control caught the blind witness
 
     def _e2(self):
+        if not inotify_available():
+            self.skipTest("NOT RUN: the E2 resource witness needs Linux inotify, this platform is " + sys.platform)
         d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d, True)
         keyf = os.path.join(d, "keys.txt")
         open(keyf, "wb").write(b"API_KEY=canary-123")

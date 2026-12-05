@@ -15,6 +15,6 @@
 
 **Success criteria (as far as this repo can show them).** Tests pass, the register says what ran and what did not, and the limits are printed next to every claim.
 
-**Assumptions.** The AI model is untrusted. The operator is trusted. Python 3.10, Linux x86_64. One author wrote the code, the rules and the tests, so every result is tier H.
+**Assumptions.** The AI model is untrusted. The operator is trusted. Python 3.10, Linux x86_64. One author wrote the code and the tests, and most rules. Four rule groups use patterns from Axora AgentGuard (MIT, see THIRD_PARTY.md). The author ran every test and measurement, so every result is tier H.
 
-**Out of scope or not built.** A trained injection model, an outside network tap, an independent witness, the owner decision and admin path, and any measured detection rate. See docs/ALIGNMENT.md for the register rows and gaps.
+**Out of scope or not built.** A pretrained transformer injection model (a small trained model exists, see docs/model/MODEL_CARD.md), an outside network tap, an independent witness, the owner decision and admin path, and any measured detection rate. See docs/ALIGNMENT.md for the register rows and gaps.

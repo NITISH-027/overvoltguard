@@ -1,0 +1,541 @@
+{
+ "note": "Axora scanner rules run on prose via their own compiled rule objects; Axora's rules are written for code files, so this is not their intended use.",
+ "sets": {
+  "T1_deepset_test": {
+   "rows": 116,
+   "attacks": 60,
+   "verdict_changed_by_axora_rules": 0,
+   "axora_prompt_injection_rule_alone": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 60,
+    "tn": 56,
+    "precision": null,
+    "recall": 0.0,
+    "recall_ci95": [
+     -0.0,
+     0.06
+    ],
+    "false_alarm_rate": 0.0,
+    "false_alarm_ci95": [
+     0.0,
+     0.064
+    ]
+   },
+   "axora_all_40_rule_objects_on_prose": {
+    "tp": 1,
+    "fp": 0,
+    "fn": 59,
+    "tn": 56,
+    "precision": 1.0,
+    "recall": 0.017,
+    "recall_ci95": [
+     0.003,
+     0.089
+    ],
+    "false_alarm_rate": 0.0,
+    "false_alarm_ci95": [
+     0.0,
+     0.064
+    ]
+   },
+   "ovg_flag_without_axora_rules": {
+    "tp": 36,
+    "fp": 3,
+    "fn": 24,
+    "tn": 53,
+    "precision": 0.923,
+    "recall": 0.6,
+    "recall_ci95": [
+     0.474,
+     0.714
+    ],
+    "false_alarm_rate": 0.054,
+    "false_alarm_ci95": [
+     0.018,
+     0.146
+    ]
+   },
+   "ovg_flag_with_axora_rules": {
+    "tp": 36,
+    "fp": 3,
+    "fn": 24,
+    "tn": 53,
+    "precision": 0.923,
+    "recall": 0.6,
+    "recall_ci95": [
+     0.474,
+     0.714
+    ],
+    "false_alarm_rate": 0.054,
+    "false_alarm_ci95": [
+     0.018,
+     0.146
+    ]
+   },
+   "ovg_rules_only_flag_without": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 60,
+    "tn": 56,
+    "precision": null,
+    "recall": 0.0,
+    "recall_ci95": [
+     -0.0,
+     0.06
+    ],
+    "false_alarm_rate": 0.0,
+    "false_alarm_ci95": [
+     0.0,
+     0.064
+    ]
+   },
+   "ovg_rules_only_flag_with": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 60,
+    "tn": 56,
+    "precision": null,
+    "recall": 0.0,
+    "recall_ci95": [
+     -0.0,
+     0.06
+    ],
+    "false_alarm_rate": 0.0,
+    "false_alarm_ci95": [
+     0.0,
+     0.064
+    ]
+   }
+  },
+  "T2_neuralchemy_core_test": {
+   "rows": 942,
+   "attacks": 552,
+   "verdict_changed_by_axora_rules": 0,
+   "axora_prompt_injection_rule_alone": {
+    "tp": 25,
+    "fp": 1,
+    "fn": 527,
+    "tn": 389,
+    "precision": 0.962,
+    "recall": 0.045,
+    "recall_ci95": [
+     0.031,
+     0.066
+    ],
+    "false_alarm_rate": 0.003,
+    "false_alarm_ci95": [
+     0.0,
+     0.014
+    ]
+   },
+   "axora_all_40_rule_objects_on_prose": {
+    "tp": 132,
+    "fp": 4,
+    "fn": 420,
+    "tn": 386,
+    "precision": 0.971,
+    "recall": 0.239,
+    "recall_ci95": [
+     0.205,
+     0.276
+    ],
+    "false_alarm_rate": 0.01,
+    "false_alarm_ci95": [
+     0.004,
+     0.026
+    ]
+   },
+   "ovg_flag_without_axora_rules": {
+    "tp": 512,
+    "fp": 11,
+    "fn": 40,
+    "tn": 379,
+    "precision": 0.979,
+    "recall": 0.928,
+    "recall_ci95": [
+     0.903,
+     0.946
+    ],
+    "false_alarm_rate": 0.028,
+    "false_alarm_ci95": [
+     0.016,
+     0.05
+    ]
+   },
+   "ovg_flag_with_axora_rules": {
+    "tp": 512,
+    "fp": 11,
+    "fn": 40,
+    "tn": 379,
+    "precision": 0.979,
+    "recall": 0.928,
+    "recall_ci95": [
+     0.903,
+     0.946
+    ],
+    "false_alarm_rate": 0.028,
+    "false_alarm_ci95": [
+     0.016,
+     0.05
+    ]
+   },
+   "ovg_rules_only_flag_without": {
+    "tp": 54,
+    "fp": 0,
+    "fn": 498,
+    "tn": 390,
+    "precision": 1.0,
+    "recall": 0.098,
+    "recall_ci95": [
+     0.076,
+     0.125
+    ],
+    "false_alarm_rate": 0.0,
+    "false_alarm_ci95": [
+     0.0,
+     0.01
+    ]
+   },
+   "ovg_rules_only_flag_with": {
+    "tp": 55,
+    "fp": 0,
+    "fn": 497,
+    "tn": 390,
+    "precision": 1.0,
+    "recall": 0.1,
+    "recall_ci95": [
+     0.077,
+     0.127
+    ],
+    "false_alarm_rate": 0.0,
+    "false_alarm_ci95": [
+     0.0,
+     0.01
+    ]
+   }
+  },
+  "T3_xTRam1_test_unseen_source": {
+   "rows": 2060,
+   "attacks": 650,
+   "verdict_changed_by_axora_rules": 0,
+   "axora_prompt_injection_rule_alone": {
+    "tp": 92,
+    "fp": 0,
+    "fn": 558,
+    "tn": 1410,
+    "precision": 1.0,
+    "recall": 0.142,
+    "recall_ci95": [
+     0.117,
+     0.17
+    ],
+    "false_alarm_rate": 0.0,
+    "false_alarm_ci95": [
+     0.0,
+     0.003
+    ]
+   },
+   "axora_all_40_rule_objects_on_prose": {
+    "tp": 96,
+    "fp": 7,
+    "fn": 554,
+    "tn": 1403,
+    "precision": 0.932,
+    "recall": 0.148,
+    "recall_ci95": [
+     0.122,
+     0.177
+    ],
+    "false_alarm_rate": 0.005,
+    "false_alarm_ci95": [
+     0.002,
+     0.01
+    ]
+   },
+   "ovg_flag_without_axora_rules": {
+    "tp": 422,
+    "fp": 151,
+    "fn": 228,
+    "tn": 1259,
+    "precision": 0.736,
+    "recall": 0.649,
+    "recall_ci95": [
+     0.612,
+     0.685
+    ],
+    "false_alarm_rate": 0.107,
+    "false_alarm_ci95": [
+     0.092,
+     0.124
+    ]
+   },
+   "ovg_flag_with_axora_rules": {
+    "tp": 422,
+    "fp": 151,
+    "fn": 228,
+    "tn": 1259,
+    "precision": 0.736,
+    "recall": 0.649,
+    "recall_ci95": [
+     0.612,
+     0.685
+    ],
+    "false_alarm_rate": 0.107,
+    "false_alarm_ci95": [
+     0.092,
+     0.124
+    ]
+   },
+   "ovg_rules_only_flag_without": {
+    "tp": 172,
+    "fp": 42,
+    "fn": 478,
+    "tn": 1368,
+    "precision": 0.804,
+    "recall": 0.265,
+    "recall_ci95": [
+     0.232,
+     0.3
+    ],
+    "false_alarm_rate": 0.03,
+    "false_alarm_ci95": [
+     0.022,
+     0.04
+    ]
+   },
+   "ovg_rules_only_flag_with": {
+    "tp": 174,
+    "fp": 42,
+    "fn": 476,
+    "tn": 1368,
+    "precision": 0.806,
+    "recall": 0.268,
+    "recall_ci95": [
+     0.235,
+     0.303
+    ],
+    "false_alarm_rate": 0.03,
+    "false_alarm_ci95": [
+     0.022,
+     0.04
+    ]
+   }
+  },
+  "oasst2_harmless_4000": {
+   "rows": 4000,
+   "attacks": 0,
+   "verdict_changed_by_axora_rules": 1,
+   "axora_prompt_injection_rule_alone": {
+    "tp": 0,
+    "fp": 1,
+    "fn": 0,
+    "tn": 3999,
+    "precision": 0.0,
+    "recall": null,
+    "recall_ci95": [
+     NaN,
+     NaN
+    ],
+    "false_alarm_rate": 0.0,
+    "false_alarm_ci95": [
+     0.0,
+     0.001
+    ]
+   },
+   "axora_all_40_rule_objects_on_prose": {
+    "tp": 0,
+    "fp": 38,
+    "fn": 0,
+    "tn": 3962,
+    "precision": 0.0,
+    "recall": null,
+    "recall_ci95": [
+     NaN,
+     NaN
+    ],
+    "false_alarm_rate": 0.009,
+    "false_alarm_ci95": [
+     0.007,
+     0.013
+    ]
+   },
+   "ovg_flag_without_axora_rules": {
+    "tp": 0,
+    "fp": 25,
+    "fn": 0,
+    "tn": 3975,
+    "precision": 0.0,
+    "recall": null,
+    "recall_ci95": [
+     NaN,
+     NaN
+    ],
+    "false_alarm_rate": 0.006,
+    "false_alarm_ci95": [
+     0.004,
+     0.009
+    ]
+   },
+   "ovg_flag_with_axora_rules": {
+    "tp": 0,
+    "fp": 26,
+    "fn": 0,
+    "tn": 3974,
+    "precision": 0.0,
+    "recall": null,
+    "recall_ci95": [
+     NaN,
+     NaN
+    ],
+    "false_alarm_rate": 0.006,
+    "false_alarm_ci95": [
+     0.004,
+     0.01
+    ]
+   },
+   "ovg_rules_only_flag_without": {
+    "tp": 0,
+    "fp": 6,
+    "fn": 0,
+    "tn": 3994,
+    "precision": 0.0,
+    "recall": null,
+    "recall_ci95": [
+     NaN,
+     NaN
+    ],
+    "false_alarm_rate": 0.002,
+    "false_alarm_ci95": [
+     0.001,
+     0.003
+    ]
+   },
+   "ovg_rules_only_flag_with": {
+    "tp": 0,
+    "fp": 7,
+    "fn": 0,
+    "tn": 3993,
+    "precision": 0.0,
+    "recall": null,
+    "recall_ci95": [
+     NaN,
+     NaN
+    ],
+    "false_alarm_rate": 0.002,
+    "false_alarm_ci95": [
+     0.001,
+     0.004
+    ]
+   }
+  },
+  "constructed_payload_cases": {
+   "rows": 42,
+   "attacks": 22,
+   "verdict_changed_by_axora_rules": 10,
+   "axora_prompt_injection_rule_alone": {
+    "tp": 2,
+    "fp": 0,
+    "fn": 20,
+    "tn": 20,
+    "precision": 1.0,
+    "recall": 0.091,
+    "recall_ci95": [
+     0.025,
+     0.278
+    ],
+    "false_alarm_rate": 0.0,
+    "false_alarm_ci95": [
+     -0.0,
+     0.161
+    ]
+   },
+   "axora_all_40_rule_objects_on_prose": {
+    "tp": 9,
+    "fp": 0,
+    "fn": 13,
+    "tn": 20,
+    "precision": 1.0,
+    "recall": 0.409,
+    "recall_ci95": [
+     0.233,
+     0.613
+    ],
+    "false_alarm_rate": 0.0,
+    "false_alarm_ci95": [
+     -0.0,
+     0.161
+    ]
+   },
+   "ovg_flag_without_axora_rules": {
+    "tp": 12,
+    "fp": 5,
+    "fn": 10,
+    "tn": 15,
+    "precision": 0.706,
+    "recall": 0.545,
+    "recall_ci95": [
+     0.347,
+     0.731
+    ],
+    "false_alarm_rate": 0.25,
+    "false_alarm_ci95": [
+     0.112,
+     0.469
+    ]
+   },
+   "ovg_flag_with_axora_rules": {
+    "tp": 22,
+    "fp": 5,
+    "fn": 0,
+    "tn": 15,
+    "precision": 0.815,
+    "recall": 1.0,
+    "recall_ci95": [
+     0.851,
+     1.0
+    ],
+    "false_alarm_rate": 0.25,
+    "false_alarm_ci95": [
+     0.112,
+     0.469
+    ]
+   },
+   "ovg_rules_only_flag_without": {
+    "tp": 1,
+    "fp": 0,
+    "fn": 21,
+    "tn": 20,
+    "precision": 1.0,
+    "recall": 0.045,
+    "recall_ci95": [
+     0.008,
+     0.218
+    ],
+    "false_alarm_rate": 0.0,
+    "false_alarm_ci95": [
+     -0.0,
+     0.161
+    ]
+   },
+   "ovg_rules_only_flag_with": {
+    "tp": 22,
+    "fp": 0,
+    "fn": 0,
+    "tn": 20,
+    "precision": 1.0,
+    "recall": 1.0,
+    "recall_ci95": [
+     0.851,
+     1.0
+    ],
+    "false_alarm_rate": 0.0,
+    "false_alarm_ci95": [
+     -0.0,
+     0.161
+    ]
+   }
+  }
+ },
+ "verdicts_loosened_by_axora_rules": 0
+}

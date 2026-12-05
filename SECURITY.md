@@ -1,6 +1,6 @@
 # Security notes
 
-This is a reference harness with tier H evidence (one author). It has not had an outside security review.
+This is a reference harness with tier H evidence (one author, plus rule patterns from Axora AgentGuard, see THIRD_PARTY.md). It has not had an outside security review.
 
 **Reporting a problem.** Open an issue on the GitHub repository, or contact the author through the GitHub profile. Do not put real secrets in an issue.
 

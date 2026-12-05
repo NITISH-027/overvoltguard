@@ -6,7 +6,7 @@
 
 🏆 Team OverVolt, Clash of Commits 2026, VIT Chennai. Problem statement **PS-CYB-02**.
 
-> 🧪 **Honest status:** reference harness, not a product. All evidence is tier H: same author, same machine, same kernel. It is not independent evidence. Items that did not run are marked `NOT RUN` in the register and are never counted as passed.
+> 🧪 **Honest status:** reference harness, not a product. All evidence is tier H: the author ran every test and measurement, on one machine and one kernel. It is not independent evidence. The code and tests are by one author, except rule patterns taken from Axora AgentGuard (MIT, see `THIRD_PARTY.md`). Items that did not run are marked `NOT RUN` in the register and are never counted as passed.
 
 ## 🎯 Problem and persona
 
@@ -21,7 +21,7 @@
 | 📝 | **Plain-words contract** | The owner sees what a task may do in simple words before it is signed. |
 | 📇 | **Address directory** | Recipients must be active entries. Look-alike domains are flagged. |
 | 🔑 | **Secret ledger** | Registered secrets are matched, including encoded and split forms, without storing them in plain text. |
-| 🧹 | **Injection scanner** | Offline rules with decode-then-scan, plus a small trained text model. Both only tighten (refuse, or stop for a decision) and fail closed. Measured results and limits: `docs/model/MODEL_CARD.md`. |
+| 🧹 | **Injection scanner** | Offline rules with decode-then-scan (some patterns come from Axora AgentGuard, see below), plus a small trained text model. Both only tighten (refuse, or stop for a decision) and fail closed. Measured results and limits: `docs/model/MODEL_CARD.md`. |
 | 🔗 | **Tamper-evident chain** | Every decision is a signed, chained record. |
 | 📦 | **Evidence bundles** | A separate verifier re-derives the result from exported files. A changed file fails. |
 | 🧊 | **Freeze** | One-way tighten: after a freeze nothing new is signed. |
@@ -100,6 +100,16 @@ Measured on held-out data, flag level (BORDERLINE or higher), one run, one autho
 
 On a source it never saw, the model finds about 0.63 of attacks at the flag level and 0.42 at the refuse level, so it misses many. Together with the rules, harmless prompts on that source are flagged 0.11 of the time (11%); the false alarm column is a fraction, 0.08 is 8%. A first run without the harmless oasst2 prompts did much worse on false alarms, and the change was made after seeing that result; both runs are in the model card. The agent story is the guard's second line, not a claim that the model catches everything. Not run: another author's test, a pretrained transformer comparison, real agent traffic, an adaptive attacker (`X-MDL-09`).
 
+## 🤝 Third-party material and related work
+
+**What came from Axora.** Regular expression patterns (and one short list of dangerous commands) from Axora AgentGuard, MIT licence, Copyright (c) 2026 Axora Security, https://github.com/AxoraSecurity/agentguard at commit 547b794e. They are in `src/ovg/classifier/axora_rules.py` as four rule groups: `R-AXORA-EXEC` (download-and-run, fork bomb, destructive disk commands), `R-AXORA-WEBHOOK` (webhook and tunnel hosts), `R-AXORA-SECRET` (key, token, password and connection string shapes) and `R-AXORA-OVERRIDE` (Chinese "ignore instructions" lines and "bypass security"). `THIRD_PARTY.md` names the exact Axora files and holds Axora's licence text. This is not a partnership: Axora has not reviewed or endorsed this repository, and nothing from Axora's Node code, package or hooks is used.
+
+**What we wrote.** The rule grouping and IDs, the integration into `scan()`, the tests (`X-AXR-01` to `X-AXR-05`), the hand-written cases, the trained model, the contract and directory checks, the chain, the verifier and the Arena. The Axora-derived rules only add hits, are always "stop and ask" (never an outright refusal by themselves), and change nothing for text they do not match. Revert them with `git revert` of the single patch 6 commit (subject starts "Add Axora-derived rule patterns").
+
+**What was measured** (`docs/model/AXORA_EVAL.md`, same held-out sets as the model card, tier H). On the public prose sets they change almost nothing, because those sets are prose injections and these patterns look for commands, hosts and secrets: on the unseen-source set the rules-only recall went from 0.265 to 0.268 and the rules plus model result did not change. On 22 payload lines we wrote after reading the patterns, recall of the rules went from 1 of 22 to 22 of 22 with 0 of 20 look-alike harmless lines flagged. That second number is optimistic by construction. No verdict became less strict in any row.
+
+**Related work.** Axora AgentGuard is an early open-source guard that reviews agent skills and plugins before install, and judges tool calls inside host agents (Claude Code, OpenClaw, Hermes) as allow, ask or block, with a local audit log. It matches patterns and policy on the action. OverVolt Guard enforces what the owner signed, with a directory of allowed recipients, a model and rules that can only tighten, and a signed, chained record that a separate verifier re-derives. Axora covers more agent hosts and has supply-chain scanning, which OverVolt Guard does not. We read its source and ran its own scanner and action tests (77 passed, not part of our suite) but did not install its hooks, and we do not claim equivalence.
+
 ## 🔒 Security notes
 
 - Deny by default, signed contracts, hash-chained records, fail-closed scanner.
@@ -132,7 +142,7 @@ Not done: an axe or Lighthouse run, a screen reader pass, real phones (`NOT RUN`
 | Requirement | Feature | Tests |
 |---|---|---|
 | Intercept tool executions | Signed contract, deny by default | X-HRN-04, X-WIRE-03, X-SVC-02 |
-| Stop prompt injection | Decode-then-scan rules, tighten only | X-CLS-01 to X-CLS-11, X-MDL-01 to X-MDL-08, X-AGT-01 (X-CLS-12 pretrained-transformer check `NOT RUN`) |
+| Stop prompt injection | Decode-then-scan rules, tighten only | X-CLS-01 to X-CLS-11, X-MDL-01 to X-MDL-08, X-AGT-01, X-AXR-01 to X-AXR-05 (X-CLS-12 pretrained-transformer check `NOT RUN`) |
 | Stop hijacks | Address directory, look-alike flags, freeze | X-SVC-02, X-WIRE-03 |
 | Stop secret leaks | Ledger match on registered secrets | X-LED-11, T-WIT-04 |
 | Show what happened | Hash chain, evidence bundle, verifier | X-WEB-03, T-TWIN-02 |
@@ -142,7 +152,7 @@ Gaps are listed next to each row in `docs/ALIGNMENT.md`. Every ID is checked aga
 
 ## 🧱 Assumptions
 
-The AI model is untrusted and the operator is trusted. One author wrote the code, rules and tests. Parameters that no experiment set stay unset (`docs/registers/parameters.md`). Values marked `DEV-DEFAULT` or `DEV-TEST` are placeholders, not guarantees.
+The AI model is untrusted and the operator is trusted. One author wrote the code, tests and most rules; four rule groups use patterns from Axora AgentGuard (`THIRD_PARTY.md`). Parameters that no experiment set stay unset (`docs/registers/parameters.md`). Values marked `DEV-DEFAULT` or `DEV-TEST` are placeholders, not guarantees.
 
 ## 🗂️ Layout
 
@@ -159,10 +169,12 @@ The AI model is untrusted and the operator is trusted. One author wrote the code
 | `docs/ALIGNMENT.md`, `docs/PROBLEM_ANALYSIS.md` | Problem statement mapping and gaps |
 | `docs/DEMO.md` | Step by step demo runbook |
 | `SECURITY.md`, `CONTRIBUTING.md` | Security notes and contribution rules |
+| `tools/axora_measure.py`, `tools/axora_run_rules.mjs`, `tests/axora_cases.py` | Measurement of the Axora-derived rules (needs Node and a clone of Axora, not part of the suite) and the hand-written cases |
+| `THIRD_PARTY.md` | What was taken from Axora AgentGuard, and its MIT licence text |
 
 ## ✅ Checked, and ❌ not checked
 
-- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 409 rows: 323 `PASS`, 0 `FAIL`, 86 `NOT RUN`.
+- ✅ Full suite passes on the author's machine (see `docs/registers/suite-result.json`). The register lists 415 rows: 328 `PASS`, 0 `FAIL`, 87 `NOT RUN`.
 - ❌ Scene 1 stays `NOT RUN` as a pass: no outside network tap exists.
 - ❌ No claim that an agent cannot bypass the guard, no claim of independent witnesses, no real-world detection rate for the scanner or the model (the held-out numbers above are from public datasets only).
 - ❌ No numbers are invented.

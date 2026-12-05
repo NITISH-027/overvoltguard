@@ -5,7 +5,7 @@ ledger uses, and looks for fixed phrase and shape rules. Each hit has a rule ID.
 What it can do: only tighten. The verdict is CLEAR, BORDERLINE or REFUSE. CLEAR means no rule fired. It never means safe and it never
 loosens anything: the contract check and the deny-by-default guard stay the authority. Any internal error returns REFUSE (fail closed).
 What it cannot do: the rules have no resistance to paraphrase or new attacks, and the model misses many attacks from sources it did not
-train on (see the model card). The rules and the test set have the same author, so any result is tier H.
+train on (see the model card). The rules and the test set have the same author (except patterns taken from Axora AgentGuard, see THIRD_PARTY.md), so any result is tier H.
 Model slot (D-45): a small trained text model (model.py, weights.json) adds a second vote. A high score gives BORDERLINE or REFUSE. It can
 only tighten. A score never makes a verdict CLEAR, and a wrong or unreadable weights file gives REFUSE. If no weights file is shipped the
 model reads NOT RUN. Measured results and limits: docs/model/MODEL_CARD.md.
@@ -19,6 +19,7 @@ from typing import Dict, List, Optional
 
 from ..ledger import closure
 from . import model as _model
+from . import axora_rules as _axora
 
 MAX_CHARS = 200_000        # DEV-DEFAULT: longer text is refused, not truncated and passed
 DECODE_DEPTH = 2           # DEV-DEFAULT: decode layers tried before matching (same closure as the ledger)
@@ -95,7 +96,7 @@ def _model_vote(variants, hits: Dict[str, Dict]) -> str:
     return "ran: score %.3f (borderline above %.3f, refuse above %.3f), model %s" % (top, t_b, t_r, _model.model_id())
 
 
-def scan(text, use_model: bool = True) -> Dict:
+def scan(text, use_model: bool = True, use_axora: bool = True) -> Dict:
     """Returns {verdict, hits:[{rule, strength, layer, why}], digest, note}. The text is never stored or returned."""
     try:
         raw = text.decode("utf-8", "replace") if isinstance(text, (bytes, bytearray)) else str(text)
@@ -118,6 +119,12 @@ def scan(text, use_model: bool = True) -> Dict:
                 if rx.search(v):
                     if rid not in hits:             # keep the first layer that fired (plain is tried before decoded)
                         hits[rid] = {"rule": rid, "strength": st, "layer": layer, "why": why}
+        if use_axora:                           # patterns taken from Axora AgentGuard (MIT, see THIRD_PARTY.md). They only add hits, so they can only tighten.
+            for v in variants:
+                layer = "plain" if v in (base, base.lower(), base.upper()) else "decoded"
+                for rid, h in _axora.hits(v).items():
+                    if rid not in hits:
+                        hits[rid] = dict(h, layer=layer)
         mstat = "NOT RUN: model not used for this call"
         if use_model:
             try:

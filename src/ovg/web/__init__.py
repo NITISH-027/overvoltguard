@@ -1,5 +1,5 @@
 """Web UI data layer (D-37). Every number the pages show is computed here from the register, the service chain, the bundles
-and real operations. Nothing is typed in. The pages themselves are in pages.py and static/.
+and real operations. Nothing is typed in. The pages themselves are in the pages package and static/.
 Limits: tier H, same author. The demo operations run the real harness and the real service, but the judge keys for a demo bundle are
 written by the same process, so a PASS here is not independent evidence. Scene 1 keeps its NOT RUN label (no outside network tap)."""
 

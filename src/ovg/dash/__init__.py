@@ -36,6 +36,7 @@ SECURITY_HEADERS = (
 )
 COMPRESSIBLE = {"text/html", "text/css", "application/javascript", "text/javascript", "application/json"}
 NAME_OK = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
+MAX_BODY = 8192   # bytes, the limit the dashboard already used; a larger POST body is rejected with 413 instead of being cut
 
 
 def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optional[List[str]] = None,
@@ -138,10 +139,20 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
                 return self.jsend({"bundles": web.bundle_list(bundle_root, bundles())})
             return self.send(404, b"not found", "text/plain")
 
+        def body_length(self):
+            """Content-Length as an int, or None when it is over MAX_BODY or not a number. The body is rejected, never cut short."""
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return None
+            return n if 0 <= n <= MAX_BODY else None
+
         def api_post(self, path: str):
             if self.headers.get("X-OVG") != "1":
                 return self.jsend({"ok": False, "reason": "missing header"}, 403)
-            n = min(int(self.headers.get("Content-Length") or 0), 8192)
+            n = self.body_length()
+            if n is None:
+                return self.jsend({"ok": False, "reason": "request body too large"}, 413)
             try:
                 body = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
@@ -270,7 +281,9 @@ def make_server(state: str, bundle_root: str, port: int = 0, never_show: Optiona
                 return self.jsend({"ok": False, "reason": "too many requests, try again in a minute"}, 429)
             if u.path.startswith("/api/demo/"):
                 return self.api_post(u.path)
-            n = min(int(self.headers.get("Content-Length") or 0), 8192)
+            n = self.body_length()
+            if n is None:
+                return self.send(413, b"request body too large", "text/plain")
             form = parse_qs(self.rfile.read(n).decode("utf-8", "replace"))
             targets = [t.strip() for t in (form.get("targets") or [""])[0].splitlines() if t.strip()]
             if u.path not in ("/task/preview", "/task/submit") or not targets or any(":" not in t for t in targets):

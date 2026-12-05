@@ -7,7 +7,7 @@ Labels: PASS (ran, property held), FAIL (ran, property did not hold), NOT RUN (d
 UNVERIFIED (cannot be established by this script), INFO (a fact was recorded, no verdict). It does not modify the repository, system configuration or security settings. It writes only under ~/ovg-wsl2-scratch
 (temp dirs, deleted after use; the report stays there). Opt-in flags --capture (sudo tcpdump) and --windows (one temp file on /mnt/c) are OFF by default. It never uses real credentials and sends no data anywhere.
 """
-import argparse, hashlib, json, os, platform, shutil, signal, socket, sqlite3, stat, subprocess, sys, tempfile, textwrap, time
+import argparse, ast, hashlib, json, os, platform, shutil, signal, socket, sqlite3, stat, subprocess, sys, tempfile, textwrap, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -189,7 +189,7 @@ def process_checks():
     # fd inheritance
     r = subprocess.run([sys.executable, "-c", "import os;print(sorted(os.listdir('/proc/self/fd')))"], capture_output=True, text=True,
                        env={}, close_fds=True)
-    fds = eval(r.stdout.strip() or "[]")
+    fds = ast.literal_eval(r.stdout.strip() or "[]")
     rec("PROC-03", "PASS" if len(fds) <= 4 else "FAIL", f"child with empty env and close_fds sees fds {fds}")
     # separate users available for real isolation?
     rc, out = sh("sudo -n true 2>&1")

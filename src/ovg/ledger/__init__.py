@@ -121,7 +121,7 @@ class Ledger:
     def __init__(self, path: str, k_reg: bytes, params: LedgerParams, wall=None):
         self.db = sqlite3.connect(path, isolation_level=None, check_same_thread=False, timeout=30)
         self.db.execute("PRAGMA journal_mode=WAL")
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()     # one shared connection: every statement, read or write, runs under this lock
         self.k, self.p = k_reg, params
         self.alerts: List[Dict] = []
         for q in ("CREATE TABLE IF NOT EXISTS entry(rid TEXT PRIMARY KEY, m INTEGER, covered TEXT, updated_seq INTEGER, active INTEGER)",
@@ -158,7 +158,8 @@ class Ledger:
     def retire(self, rid: str, admin: bool = False) -> None:
         if not admin:
             raise LedgerRefusal("ADMIN_PATH_ONLY")          # LP-3, T-LED-12, T-LED-13
-        self.db.execute("UPDATE entry SET active=0 WHERE rid=?", (rid,))
+        with self.lock:
+            self.db.execute("UPDATE entry SET active=0 WHERE rid=?", (rid,))
 
     def reset_coverage(self, rid: str, admin: bool = False) -> None:
         if not admin:
@@ -177,7 +178,9 @@ class Ledger:
             # only "?" placeholders are joined into the text; the values are bound, never formatted in
             q = ("SELECT i.kd, i.rid, i.pos FROM idx i JOIN entry e ON e.rid=i.rid WHERE e.active=1 AND i.kd IN (%s)"
                  % ",".join("?" * len(chunk)))  # nosec B608
-            for kd, rid, pos in self.db.execute(q, chunk):
+            with self.lock:                                # a read must not run inside another thread's open transaction
+                rows = self.db.execute(q, chunk).fetchall()
+            for kd, rid, pos in rows:
                 index[kd].append((rid, pos))
 
     def match(self, payload) -> Tuple[Dict[str, Set[int]], Dict[str, int], bool]:
@@ -221,7 +224,8 @@ class Ledger:
         data = [p for p in payloads if p]
         if not data:
             return None, None
-        any_reg = self.db.execute("SELECT 1 FROM entry WHERE active=1 LIMIT 1").fetchone()
+        with self.lock:
+            any_reg = self.db.execute("SELECT 1 FROM entry WHERE active=1 LIMIT 1").fetchone()
         if not any_reg:
             return None, None                              # nothing registered, nothing to match
         miss = self.p.missing()
@@ -292,7 +296,8 @@ class Ledger:
                 self.db.execute("ROLLBACK"); raise
 
     def coverage(self, rid: str) -> float:
-        m, cov = self.db.execute("SELECT m, covered FROM entry WHERE rid=?", (rid,)).fetchone()
+        with self.lock:
+            m, cov = self.db.execute("SELECT m, covered FROM entry WHERE rid=?", (rid,)).fetchone()
         return len(json.loads(cov)) / m
 
     def plaintext_free(self, value: str, paths: Iterable[str]) -> bool:
